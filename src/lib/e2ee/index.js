@@ -27,6 +27,7 @@ export function setSyncHooks(hooks) {
 let session = null; // { userId, deviceId, db }
 // message id (or "c:"+clientId) -> { p: payload, fp, state, conv, sender, at }
 const plain = new Map();
+let plainLoaded = false; // this device's decrypted copies are loaded (set once it has started)
 const queue = new Map();
 const waiting = new Map(); // id -> [resolve] (revealNow)
 const lastTry = new Map(); // id -> { at, fp }: the last attempt (of that copy) that may succeed later
@@ -138,6 +139,7 @@ async function startNow({ userId, deviceId, background }) {
     const p = payloadOf(rec);
     if (p?.media && !p.viewOnce) registerMediaKey(p.media);
   }
+  plainLoaded = true;
   try {
     await mls.init({ userId, deviceId, db, background });
     setStatus({ state: 'ready' });
@@ -242,6 +244,7 @@ export async function stop({ wipe = false } = {}) {
   stopSync();
   mls.stop();
   plain.clear();
+  plainLoaded = false;
   queue.clear();
   lastTry.clear();
   forgetMediaKeys();
@@ -300,7 +303,15 @@ export function reveal(m) {
   if (!m?.e2ee?.ciphertext || m.deletedForEveryone) return m;
   const fp = fpOf(m.e2ee.ciphertext);
   const rec = (m.id && plain.get(m.id)) || (m.clientId && plain.get(`c:${m.clientId}`));
-  if (rec?.fp === fp && rec.state === 'ok') return { ...apply(m, payloadOf(rec)), e2eePending: !!rec.pendingFor?.length };
+  if (rec?.fp === fp && rec.state === 'ok') return { ...apply(m, payloadOf(rec)), e2eeFp: fp, e2eePending: !!rec.pendingFor?.length };
+  // Already decrypted earlier (the copy saved on this device, or shown before) and this device's
+  // keys aren't loaded yet (app just opened): show that copy instead of blanking it meanwhile.
+  if (!rec && m.e2eeState === 'ok' && (m.e2eeFp ? m.e2eeFp === fp : !plainLoaded)) {
+    // (Its file's key comes with it: a photo not saved here yet is downloaded and decrypted,
+    // never shown or kept still encrypted.)
+    if (m.media?.key && !m.viewOnce) registerMediaKey(m.media);
+    return m;
+  }
   if (rec?.fp === fp && !TRANSIENT.has(rec.state)) return { ...m, text: '', e2eeState: rec.state };
   enqueue(m);
   // An edit being decrypted keeps showing the previous version meanwhile (marked stale).

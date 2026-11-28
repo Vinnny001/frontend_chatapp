@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, FileText, Play, Plus, Send, Trash2, X } from 'lucide-react';
 import { fileKind, formatBytes } from '../../lib/format.js';
 import { MAX_PICK, copyPicked, skippedText } from '../../lib/pickedFiles.js';
@@ -10,6 +11,12 @@ let nextKey = 0;
 const itemOf = (file, caption = '') => ({ key: ++nextKey, file, caption });
 const isVisual = (file) => /^(image|video)\//.test(file.type);
 const KIND_LABEL = { image: 'Photo', video: 'Video', audio: 'Audio', file: 'Document' };
+// A phone or tablet (on-screen keyboard), not a computer with a mouse: the phone app itself,
+// or a browser on a touch screen.
+const touchScreen =
+  Capacitor.isNativePlatform() ||
+  (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ||
+  (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && !matchMedia?.('(pointer: fine)').matches);
 
 /**
  * Before sending photos, videos or documents: a large preview of each, a strip to move between
@@ -237,6 +244,7 @@ export default function AttachmentPreview({ files, conv, me, title, onCancel, on
         </div>
 
         {mentions.picker && <div className="attach-mentions">{mentions.picker}</div>}
+        {title && <span className="attach-to">To: {title}</span>}
         <div className="attach-compose">
           <div className="composer-field attach-caption">
             <div ref={backdrop} className="composer-highlight" aria-hidden="true">
@@ -247,7 +255,8 @@ export default function AttachmentPreview({ files, conv, me, title, onCancel, on
               key={item.key}
               ref={input}
               rows={1}
-              autoFocus
+              // (On a phone the keyboard would cover half the photo: it opens when the caption is tapped.)
+              autoFocus={!touchScreen}
               value={caption}
               onChange={(e) => {
                 setCaption(e.target.value);
@@ -282,9 +291,6 @@ export default function AttachmentPreview({ files, conv, me, title, onCancel, on
               <OnceIcon size={24} />
             </button>
           )}
-        </div>
-        <div className="attach-send-row">
-          {title && <span className="attach-to">To: {title}</span>}
           <button className="send-btn big" onClick={send} aria-label="Send">
             <Send size={22} />
             {items.length > 1 && <span className="badge">{items.length}</span>}

@@ -63,12 +63,28 @@ const db = () => dbPromise ?? Promise.resolve(null);
 const storable = (m) => m?.id && !m.pending;
 const clean = ({ progress, error, status, remoteMedia, ...m }) => m;
 
+// What an encrypted message says, once decrypted here (never replaced by a copy not decrypted yet).
+const CONTENT = ['text', 'type', 'media', 'poll', 'viewOnce', 'forwarded', 'statusRef', 'quoteRef', 'contact', 'contacts', 'e2eeState', 'e2eeFp'];
+const unread = (m) => !!m.e2ee?.ciphertext && m.e2eeState !== 'ok';
+
 export async function saveMessages(list) {
   const d = await db();
   const rows = list.filter(storable);
   if (!d || !rows.length) return;
   const tx = d.transaction('messages', 'readwrite');
-  for (const m of rows) tx.store.put(clean(m));
+  for (const m of rows) {
+    if (!unread(m)) {
+      tx.store.put(clean(m));
+      continue;
+    }
+    // Not decrypted (yet) in this copy: keep what the saved copy of the same version says.
+    tx.store.get(m.id).then((saved) => {
+      const keep = saved && saved.e2eeState === 'ok' && saved.e2ee?.ciphertext === m.e2ee.ciphertext;
+      const content = keep ? Object.fromEntries(CONTENT.filter((k) => saved[k] !== undefined).map((k) => [k, saved[k]])) : {};
+      if (keep && saved.poll) content.poll = { ...saved.poll, votes: m.poll?.votes || saved.poll.votes };
+      return tx.store.put(clean({ ...m, ...content }));
+    });
+  }
   await tx.done.catch(() => {});
 }
 

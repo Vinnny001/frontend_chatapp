@@ -114,14 +114,24 @@ function keepOffline(messages) {
   prefetchMedia(mediaItemsOf(messages).filter((item) => allowed.has(item.kind)).map((item) => item.url));
 }
 
+// What an encrypted message says, once this device has read it (kept when the server's copy,
+// still unread here, arrives: e.g. right after the app opens, before its keys are loaded).
+const CONTENT = ['text', 'type', 'media', 'viewOnce', 'forwarded', 'statusRef', 'quoteRef', 'contact', 'contacts', 'e2eeState', 'e2eeFp'];
+const sameVersion = (a, b) => !!a?.e2ee?.ciphertext && a.e2ee.ciphertext === b?.e2ee?.ciphertext;
+
 /** Merges message lists by clientId/id. Confirmed messages replace their pending copies. */
 function mergeItems(...lists) {
   const byKey = new Map();
   for (const list of lists) {
     for (const raw of list) {
-      const m = e2ee.reveal(raw); // encrypted messages: the text this device decrypted
+      let m = e2ee.reveal(raw); // encrypted messages: the text this device decrypted
       const key = keyOf(m);
       const prev = byKey.get(key);
+      if (prev?.e2eeState === 'ok' && m.e2eeState && m.e2eeState !== 'ok' && sameVersion(prev, m)) {
+        // Read here before: keep showing it (the server's copy brings reactions, receipts...).
+        m = { ...m, ...Object.fromEntries(CONTENT.filter((k) => prev[k] !== undefined).map((k) => [k, prev[k]])) };
+        if (prev.poll) m.poll = { ...prev.poll, votes: raw.poll?.votes || prev.poll.votes };
+      }
       // My file still uploading here, and the server's copy of its place-holder: keep showing my
       // copy (preview, progress) in the place the server gave it.
       if (prev?.needsUpload && m.uploading && !m.pending) {
@@ -158,12 +168,18 @@ export function replyPreview(m) {
  * @username or number; the server never sends other people's registered names) and
  * `phone` includes numbers I know from my address book.
  */
-function present(conv) {
+function present(conv, before) {
   if (!conv?.participants) return conv;
+  let last = conv.lastMessage && e2ee.reveal(conv.lastMessage);
+  // (Its preview read here before: kept until this device's keys are loaded.)
+  const prev = before?.lastMessage;
+  if (last && prev?.e2eeState === 'ok' && last.e2eeState !== 'ok' && sameVersion(prev, last)) {
+    last = { ...last, ...Object.fromEntries(CONTENT.filter((k) => prev[k] !== undefined).map((k) => [k, prev[k]])) };
+  }
   return {
     ...conv,
     participants: conv.participants.map((p) => ({ ...p, name: displayName(p), phone: knownPhone(p) || undefined })),
-    ...(conv.lastMessage && { lastMessage: e2ee.reveal(conv.lastMessage) }),
+    ...(last && { lastMessage: last }),
   };
 }
 
@@ -424,7 +440,8 @@ export const useChat = create((set, get) => {
 
     async loadConversations() {
       const { conversations } = await api('/api/conversations');
-      set({ conversations: Object.fromEntries(conversations.map((c) => [c.id, present(c)])), loaded: true });
+      const before = get().conversations;
+      set({ conversations: Object.fromEntries(conversations.map((c) => [c.id, present(c, before[c.id])])), loaded: true });
       get().fetchPresence(conversations.flatMap((c) => c.participants.map((p) => p.id)));
       // Latest message of every chat + profile/group photos, so the list works offline too.
       keepOffline(conversations.map((c) => c.lastMessage).filter(Boolean));
@@ -559,7 +576,7 @@ export const useChat = create((set, get) => {
     upsertConversation(conv) {
       if (conv?.type === 'self') return; // the hidden own-devices channel is never a chat
       const known = get().conversations[conv.id];
-      set((s) => ({ conversations: { ...s.conversations, [conv.id]: present(conv) } }));
+      set((s) => ({ conversations: { ...s.conversations, [conv.id]: present(conv, s.conversations[conv.id]) } }));
       if (!known) get().fetchPresence(conv.participants.map((p) => p.id));
     },
 
