@@ -784,10 +784,18 @@ button.doc-row {
   font-size: 12.5px;
 }
 
-.auto-download-kinds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+/* Never | Wi-Fi | Mobile data | Both (the app's segmented control, four choices) */
+.segmented.download-when {
+  grid-template-columns: repeat(4, 1fr);
+}
+.segmented.download-when button {
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 0 4px;
+}
+.segmented.download-when button.active {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 /* ---------- calls ---------- */

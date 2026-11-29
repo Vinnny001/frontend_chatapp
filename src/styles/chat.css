@@ -2542,3 +2542,96 @@ button.mention.me {
   padding-left: 8px;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- photo/video not here yet / being sent (like WhatsApp) ---------- */
+.media-card {
+  position: relative;
+  display: block;
+  width: 260px;
+  max-width: 100%;
+  max-height: 360px;
+  min-height: 140px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(120, 130, 140, 0.35), rgba(80, 90, 100, 0.45));
+}
+.bubble:not(.media-only) .media-card {
+  margin-bottom: 4px;
+}
+.media-card-blur {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(10px);
+  transform: scale(1.15); /* (no pale blurred edges) */
+}
+.media-card-meta {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+/* The round control in the middle: a dark disc with a ring that fills, an icon inside */
+.ring-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.ring-disc {
+  pointer-events: auto;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+button.ring-disc {
+  cursor: pointer;
+}
+button.ring-disc:active {
+  transform: scale(0.94);
+}
+.ring-disc .progress-ring {
+  position: absolute;
+  inset: 0;
+}
+.ring-disc .progress-ring .track {
+  stroke: #fff;
+  opacity: 0.25;
+}
+.ring-disc .progress-ring .bar {
+  stroke: #fff;
+}
+.ring-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.ring-label {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

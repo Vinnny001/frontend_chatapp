@@ -15,6 +15,7 @@ import {
   saveMessages,
 } from '../lib/localdb.js';
 import { ensureMedia, mediaItemsOf, pendingKey, prefetchMedia, rememberMedia } from '../lib/media.js';
+import { makeThumb } from '../lib/thumbs.js';
 import { connectionKind } from '../lib/network.js';
 import { storage } from '../lib/storage.js';
 import { playIncoming, playSent, showNotification } from '../lib/notify.js';
@@ -52,6 +53,7 @@ function inOrder(convId, fn) {
 }
 
 const cancelledUploads = new Set(); // clientIds deleted while their file was uploading
+const thumbJobs = new Map(); // clientId -> Promise of its little preview (photos, videos)
 
 /** Uploads run a few at a time (more would only slow each one down on a phone connection). */
 const MAX_UPLOADS = 3;
@@ -252,6 +254,7 @@ function contentForEncryption(m) {
   const keep = media && {
     ...(!m.viewOnce && { url: media.url }),
     ...Object.fromEntries(['key', 'iv', 'name', 'size', 'mime', 'duration', 'width', 'height'].filter((k) => media[k] != null).map((k) => [k, media[k]])),
+    ...(!m.viewOnce && typeof media.thumb === 'string' && media.thumb.startsWith('data:image/') && media.thumb.length < 6000 && { thumb: media.thumb }),
   };
   return {
     type: m.type,
@@ -318,6 +321,10 @@ export const useChat = create((set, get) => {
     // 1) the place
     if (!current().reservedId) {
       const placed = await inOrder(convId, async () => {
+        // (its little preview, if it's ready in a moment; never held up long for it)
+        const job = thumbJobs.get(clientId);
+        if (job) await Promise.race([job, sleep(1000)]);
+        thumbJobs.delete(clientId);
         const m = current();
         const { url, key, iv, ...meta } = m.media || {}; // (no file address or key yet)
         const payload = contentForEncryption({ ...m, media: meta, remoteMedia: null });
@@ -345,7 +352,8 @@ export const useChat = create((set, get) => {
         const m = current();
         const fileKey = { key: sealed.key, iv: sealed.iv, name: m.media?.name || file.name, size: file.size, mime: file.type || m.media?.mime };
         const uploaded = await uploadFile(sealed.blob, { name: 'encrypted', onProgress: (progress) => patchItem(convId, clientId, { progress }) });
-        const remoteMedia = { ...uploaded, duration: m.media?.duration, ...fileKey };
+        const { width, height, thumb } = m.media || {};
+        const remoteMedia = { ...uploaded, duration: m.media?.duration, width, height, thumb, ...fileKey };
         await rememberMedia(uploaded.url, file); // our copy under its real address: never downloaded again
         registerMediaKey(remoteMedia);
         patchItem(convId, clientId, { remoteMedia });
@@ -1059,6 +1067,14 @@ export const useChat = create((set, get) => {
         needsUpload: true,
       };
       pendingFiles.set(clientId, file);
+      // Its tiny preview (and shape) for the person receiving it: made now, sent with its place in the chat.
+      if (!viewOnce && (type === 'image' || type === 'video')) {
+        thumbJobs.set(clientId, makeThumb(file, type).then((t) => {
+          const now = get().threads[convId]?.items.find((x) => x.clientId === clientId);
+          if (t && now?.media) patchItem(convId, clientId, { media: { ...now.media, ...t, duration: duration ?? t.duration } });
+          return t;
+        }));
+      }
       // Also on the device, so it can still be sent after the app is closed and reopened.
       putStoredMedia(pendingKey(clientId), file);
       addItems(convId, [optimistic]);

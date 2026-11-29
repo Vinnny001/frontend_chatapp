@@ -120,32 +120,56 @@ function Toggle({ label, hint, checked, onChange, disabled }) {
   );
 }
 
-/** One auto-download rule: which kinds of media download automatically on this connection. */
-function AutoDownloadRow({ label, kinds, onChange }) {
-  const toggle = (id) => onChange(kinds.includes(id) ? kinds.filter((k) => k !== id) : [...kinds, id]);
-  const summary = kinds.length ? MEDIA_KINDS.filter((k) => kinds.includes(k.id)).map((k) => k.label).join(', ') : 'No media';
+// When a kind of media downloads by itself (like WhatsApp): never, on Wi-Fi, on mobile data, or both.
+const DOWNLOAD_WHEN = [
+  { id: 'never', label: 'Never', wifi: false, cellular: false },
+  { id: 'wifi', label: 'Wi-Fi', wifi: true, cellular: false },
+  { id: 'cellular', label: 'Mobile data', wifi: false, cellular: true },
+  { id: 'both', label: 'Both', wifi: true, cellular: true },
+];
+
+/** Auto-download, one row per kind of media: Never / Wi-Fi / Mobile data / Both. */
+function AutoDownloadSettings({ rules, onChange }) {
+  const whenOf = (id) => {
+    const wifi = rules.wifi.includes(id);
+    const cellular = rules.cellular.includes(id);
+    return DOWNLOAD_WHEN.find((w) => w.wifi === wifi && w.cellular === cellular).id;
+  };
+  const set = (id, when) => {
+    const w = DOWNLOAD_WHEN.find((x) => x.id === when);
+    const put = (list, on) => (on ? [...new Set([...list, id])] : list.filter((k) => k !== id));
+    onChange({ ...rules, wifi: put(rules.wifi, w.wifi), cellular: put(rules.cellular, w.cellular) });
+  };
   return (
-    <div className="auto-download">
-      <span className="auto-download-label">
-        {label}
-        <small>{summary}</small>
-      </span>
-      <div className="auto-download-kinds">
-        {MEDIA_KINDS.map((k) => (
-          <button
-            key={k.id}
-            type="button"
-            className={`chip ${kinds.includes(k.id) ? 'active' : ''}`}
-            aria-pressed={kinds.includes(k.id)}
-            onClick={() => toggle(k.id)}
-          >
+    <>
+      {MEDIA_KINDS.map((k) => (
+        <div key={k.id} className="auto-download">
+          <span className="auto-download-label" id={`auto-${k.id}`}>
             {k.label}
-          </button>
-        ))}
-      </div>
-    </div>
+            <small>
+              {{ never: 'Only when you tap to download', wifi: 'Automatically on Wi-Fi', cellular: 'Automatically on mobile data', both: 'Automatically on Wi-Fi and mobile data' }[whenOf(k.id)]}
+            </small>
+          </span>
+          <div className="segmented download-when" role="radiogroup" aria-labelledby={`auto-${k.id}`}>
+            {DOWNLOAD_WHEN.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                role="radio"
+                aria-checked={whenOf(k.id) === w.id}
+                className={whenOf(k.id) === w.id ? 'active' : ''}
+                onClick={() => set(k.id, w.id)}
+              >
+                {w.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
   );
 }
+
 
 /** Space used by downloaded media, with a button to free it. */
 function StorageRow() {
@@ -474,16 +498,7 @@ export default function SettingsPanel() {
           Downloaded media is saved on this device and opens offline. Anything not downloaded automatically is
           downloaded when you open it, or with “Save chat for offline” in a chat’s info.
         </p>
-        <AutoDownloadRow
-          label="When using mobile data"
-          kinds={autoDownloadRules.cellular}
-          onChange={(cellular) => setPref('autoDownloadRules', { ...autoDownloadRules, cellular })}
-        />
-        <AutoDownloadRow
-          label="When connected on Wi-Fi"
-          kinds={autoDownloadRules.wifi}
-          onChange={(wifi) => setPref('autoDownloadRules', { ...autoDownloadRules, wifi })}
-        />
+        <AutoDownloadSettings rules={autoDownloadRules} onChange={(rules) => setPref('autoDownloadRules', rules)} />
       </div>
 
       <h3 className="section-label">Storage</h3>

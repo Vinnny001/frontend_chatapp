@@ -81,9 +81,11 @@ export async function ensureMedia(url) {
   const stored = await getStoredMedia(url);
   if (stored || !downloadable(url)) return stored;
   if (inflight.has(url)) return inflight.get(url);
+  const controller = new AbortController();
+  controllers.set(url, controller);
   const job = (async () => {
     try {
-      const res = await fetch(mediaUrl(url), { mode: 'cors' });
+      const res = await fetch(mediaUrl(url), { mode: 'cors', signal: controller.signal });
       if (!res.ok) return null;
       const data = await readWithProgress(url, res);
       // End-to-end encrypted attachment: decrypt it here (the stored copy is the decrypted one).
@@ -95,11 +97,23 @@ export async function ensureMedia(url) {
       return null; // offline or blocked; try again next time
     } finally {
       inflight.delete(url);
+      controllers.delete(url);
       setProgress(url, null);
     }
   })();
   inflight.set(url, job);
   return job;
+}
+
+// Downloads the user stopped (the X on the circle): not started again by themselves this
+// session; the download arrow shows instead, and tapping it downloads after all.
+const controllers = new Map(); // url -> AbortController
+const stopped = new Set();
+const stoppedListeners = new Set();
+export function cancelDownload(url) {
+  stopped.add(url);
+  controllers.get(url)?.abort();
+  stoppedListeners.forEach((fn) => fn(url));
 }
 
 // Files already shown in this session, ready to show again at once: url -> { src, refs }.
@@ -220,6 +234,7 @@ export function prefetchMedia(urls) {
 function pump() {
   while (running < MAX_PARALLEL && queue.length && navigator.onLine !== false) {
     const url = queue.shift();
+    if (stopped.has(url)) continue;
     running++;
     ensureMedia(url).finally(() => {
       running--;
@@ -247,14 +262,21 @@ export const mediaItemsOf = (messages) =>
  *  - Not stored, auto-download allowed → stream from the network and keep a copy.
  *  - Not stored, auto-download not allowed → nothing yet; `needsDownload` is true and
  *    `download()` fetches it when the user taps (like WhatsApp's download button).
- * Returns { src, missing, needsDownload, downloading, download }; missing = not on the
- * device and we're offline.
+ * Returns { src, missing, needsDownload, fetching, downloading, download }; missing = not on
+ * the device and we're offline; fetching = being downloaded by itself (auto-download).
  */
-export function useMediaSrc(url, { auto = true } = {}) {
+export function useMediaSrc(url, { auto: autoRule = true } = {}) {
   // Shown before: ready at once (a chat opened again shows its photos straight away).
   const [state, setState] = useState(() => ({ src: url && inMemory(url) ? url : shownUrl(url), missing: false, needsDownload: false }));
   const [downloading, setDownloading] = useState(false);
-  const [version, setVersion] = useState(0); // bumped after a manual download
+  const [version, setVersion] = useState(0); // bumped after a manual download / a stopped one
+  const auto = autoRule && !stopped.has(url);
+
+  useEffect(() => {
+    const off = (u) => u === url && setVersion((v) => v + 1);
+    stoppedListeners.add(off);
+    return () => stoppedListeners.delete(off);
+  }, [url]);
 
   useEffect(() => {
     if (!url || inMemory(url)) {
@@ -283,9 +305,12 @@ export function useMediaSrc(url, { auto = true } = {}) {
         setState({ src: null, missing: false, needsDownload: true });
       } else if (mediaKeyFor(url)) {
         // Encrypted: it has to be downloaded and decrypted before it can be shown.
-        setState({ src: null, missing: false, needsDownload: false });
+        setState({ src: null, missing: false, needsDownload: false, fetching: true });
         ensureMedia(url).then((b) => {
-          if (!cancelled && b) show(b);
+          if (cancelled) return;
+          if (b) show(b);
+          // (failed: the download arrow, to try again)
+          else setState({ src: null, missing: navigator.onLine === false, needsDownload: navigator.onLine !== false });
         });
       } else {
         setState({ src: mediaUrl(url), missing: false, needsDownload: false });
@@ -299,6 +324,7 @@ export function useMediaSrc(url, { auto = true } = {}) {
   }, [url, auto, version]);
 
   async function download() {
+    stopped.delete(url);
     setDownloading(true);
     const blob = await ensureMedia(url);
     setDownloading(false);

@@ -29,6 +29,8 @@ import {
   Trash2,
   Video,
   Share2,
+  ArrowDown,
+  X,
 } from 'lucide-react';
 import Ticks from '../common/Ticks.jsx';
 import Menu, { useContextMenu } from '../common/Menu.jsx';
@@ -42,9 +44,9 @@ import { QUICK_REACTIONS } from '../../lib/emoji.js';
 import { formatBytes, formatTime, linkify } from '../../lib/format.js';
 import { ContactCards } from './ContactShare.jsx';
 import { cardsOf, cardsSummary } from '../../lib/contactCard.js';
-import { capturePoster, ensureMedia, mediaKind, useDownloadProgress, useIsStored, useMediaSrc, useVideoPoster } from '../../lib/media.js';
+import { cancelDownload, capturePoster, ensureMedia, mediaKind, useDownloadProgress, useIsStored, useMediaSrc, useVideoPoster } from '../../lib/media.js';
 import { shareFile } from '../../lib/share.js';
-import { connectionKind } from '../../lib/network.js';
+import { useConnectionKind } from '../../lib/network.js';
 import { openDocument } from '../../lib/deviceFiles.js';
 import { canSendIn, callSummary, isCallMessage, messageStatus, peerOf, useChat } from '../../store/chat.js';
 import { mentionName, plainMentions, splitMentions } from '../../lib/mentions.js';
@@ -228,6 +230,14 @@ function IncomingMedia({ msg }) {
     return () => clearInterval(timer);
   }, [msg.conversationId, msg.id]);
   const label = { image: 'Photo', video: 'Video', voice: 'Voice message', audio: 'Audio', file: msg.media?.name || 'Document' }[msg.type] || 'File';
+  if ((msg.type === 'image' || msg.type === 'video') && msg.media) {
+    // Like WhatsApp: its blurry preview, with a spinning circle until it has been sent.
+    return (
+      <MediaPlaceholder media={msg.media} type={msg.type} className="media-incoming">
+        <RingOverlay value={null} label={msg.media.size ? formatBytes(msg.media.size) : null} title={`${label} on its way`} />
+      </MediaPlaceholder>
+    );
+  }
   return (
     <div className={`media-missing media-incoming ${msg.type}`}>
       <ProgressRing value={0} />
@@ -249,6 +259,59 @@ function ProgressRing({ value, size = 36 }) {
       <circle cx="18" cy="18" r={r} className="track" />
       <circle cx="18" cy="18" r={r} className="bar" strokeDasharray={c} strokeDashoffset={known ? c * (1 - value) : c * 0.75} />
     </svg>
+  );
+}
+
+const clampRatio = (r) => Math.min(1.9, Math.max(0.6, r));
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+/**
+ * A photo/video that isn't here yet: the shape of the real one, with its blurry preview (sent
+ * inside the message) behind whatever is on top (download / progress circle).
+ */
+function MediaPlaceholder({ media, type, className = '', children }) {
+  const ratio = media.width && media.height ? clampRatio(media.width / media.height) : type === 'video' ? 16 / 9 : 4 / 3;
+  return (
+    <div className={`media-card ${type} ${media.thumb ? 'has-thumb' : ''} ${className}`} style={{ aspectRatio: ratio }}>
+      {media.thumb && <img className="media-card-blur" src={media.thumb} alt="" />}
+      {type === 'video' && (
+        <span className="media-card-meta">
+          <Video size={14} />
+          {media.duration ? clock(media.duration) : ''}
+        </span>
+      )}
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The round control in the middle of a photo/video, like WhatsApp: a circle that fills while it
+ * uploads/downloads (spins while it's waiting), with what tapping it does in the middle
+ * (stop, download, retry), and the size underneath.
+ */
+function RingOverlay({ value, icon, label, title, onClick }) {
+  const Tag = onClick ? 'button' : 'span';
+  return (
+    <span className="ring-overlay">
+      <Tag
+        {...(onClick && { type: 'button' })}
+        className="ring-disc"
+        aria-label={title}
+        title={title}
+        onClick={
+          onClick &&
+          ((e) => {
+            e.stopPropagation();
+            onClick();
+          })
+        }
+      >
+        {value !== undefined && <ProgressRing value={value} size={56} />}
+        {icon && <span className="ring-icon">{icon}</span>}
+      </Tag>
+      {label && <span className="ring-label">{label}</span>}
+    </span>
   );
 }
 
@@ -307,23 +370,58 @@ function Media({ msg }) {
 function VisualMedia({ msg, uploading }) {
   const openViewer = useUI((s) => s.openViewer);
   const rules = useUI((s) => s.autoDownloadRules);
+  const connection = useConnectionKind();
   const { media } = msg;
   // Stored copy when available (works offline); otherwise follow the auto-download rules.
-  const auto = (rules[connectionKind()] || []).includes(mediaKind(msg.type));
-  const { src, missing, needsDownload, downloading, download } = useMediaSrc(media.url, { auto });
+  const auto = (rules[connection] || []).includes(mediaKind(msg.type));
+  const { src, missing, needsDownload, fetching, downloading, download } = useMediaSrc(media.url, { auto });
   const { poster, checked: posterChecked } = useVideoPoster(msg.type === 'video' ? media.url : null);
+  const fraction = useDownloadProgress(media.url, media.size);
   const captured = useRef(false);
+  const visual = msg.type === 'image' || msg.type === 'video';
+
+  // Mine, still being sent: the circle fills as it uploads (X stops it; ↻ if it failed).
+  const sending = visual && (msg.pending || msg.needsUpload);
+  const failed = sending && msg.status === 'failed';
+  const sendOverlay = !sending ? null : failed ? (
+    <RingOverlay icon={<RotateCw size={22} />} label="Tap to retry" title="Retry sending" onClick={() => useChat.getState().deliver(msg)} />
+  ) : (
+    <RingOverlay
+      value={uploading && msg.progress > 0 ? msg.progress : null}
+      icon={<X size={22} />}
+      label={uploading && msg.progress > 0 ? `${Math.round(msg.progress * 100)}%` : media.size ? formatBytes(media.size) : null}
+      title="Stop sending"
+      onClick={() => useChat.getState().deleteMessage(msg, false)}
+    />
+  );
+  const startDownload = () => download().then((ok) => ok || toast('Download failed. Check your connection.', 'error'));
 
   // A video seen before: its saved first frame, at once (the video itself opens in the viewer).
   if (msg.type === 'video' && poster && !missing && !needsDownload) {
+    const Wrap = sending ? 'div' : 'button';
     return (
-      <button className="media-thumb video-thumb" onClick={() => openViewer({ url: media.url, type: 'video', name: media.name })}>
+      <Wrap className="media-thumb video-thumb" {...(!sending && { onClick: () => openViewer({ url: media.url, type: 'video', name: media.name }) })}>
         <img src={poster} alt={media.name || 'Video'} />
-        <span className="play-badge">
-          <Play size={26} fill="currentColor" />
-        </span>
-        {uploading && <span className="upload-ring">{Math.round(msg.progress * 100)}%</span>}
-      </button>
+        {sendOverlay || (
+          <span className="play-badge">
+            <Play size={26} fill="currentColor" />
+          </span>
+        )}
+      </Wrap>
+    );
+  }
+  // Photos/videos not here yet (like WhatsApp): the blurry preview with the round control.
+  if (visual && !sending && (missing || needsDownload || !src)) {
+    const busy = downloading || fraction != null || fetching;
+    let overlay = null;
+    if (missing) overlay = <RingOverlay icon={<CloudOff size={22} />} label="Connect to download" title="Not downloaded" />;
+    else if (busy) overlay = <RingOverlay value={fraction} icon={<X size={22} />} label={media.size ? formatBytes(media.size) : null} title="Stop download" onClick={() => cancelDownload(media.url)} />;
+    else if (needsDownload) overlay = <RingOverlay icon={<ArrowDown size={24} />} label={media.size ? formatBytes(media.size) : 'Download'} title={`Download ${msg.type === 'video' ? 'video' : 'photo'}`} onClick={startDownload} />;
+    // (else: being read from the phone's storage, a moment: just the preview)
+    return (
+      <MediaPlaceholder media={media} type={msg.type} className={needsDownload && !busy ? 'tap' : ''}>
+        {overlay}
+      </MediaPlaceholder>
     );
   }
   if (missing) return <MissingMedia type={msg.type} />;
@@ -341,16 +439,18 @@ function VisualMedia({ msg, uploading }) {
   if (!src || (msg.type === 'video' && !posterChecked)) return <MediaLoading type={msg.type} url={media.url} size={media.size} />;
 
   if (msg.type === 'image') {
+    const Wrap = sending ? 'div' : 'button';
     return (
-      <button className="media-thumb" onClick={() => openViewer({ url: media.url, type: 'image', name: media.name })}>
+      <Wrap className="media-thumb" {...(!sending && { onClick: () => openViewer({ url: media.url, type: 'image', name: media.name }) })}>
         <img src={src} alt={media.name || 'Photo'} loading="lazy" />
-        {uploading && <span className="upload-ring">{Math.round(msg.progress * 100)}%</span>}
-      </button>
+        {sendOverlay}
+      </Wrap>
     );
   }
   if (msg.type === 'video') {
+    const Wrap = sending ? 'div' : 'button';
     return (
-      <button className="media-thumb" onClick={() => openViewer({ url: media.url, type: 'video', name: media.name })}>
+      <Wrap className="media-thumb" {...(!sending && { onClick: () => openViewer({ url: media.url, type: 'video', name: media.name }) })}>
         <video
           src={`${src}#t=0.1`}
           // (A copy on the phone: its first frame is loaded, so there's a picture, not a blank box.)
@@ -368,11 +468,12 @@ function VisualMedia({ msg, uploading }) {
             setTimeout(grab, 700); // (or a little later, if that never comes for a paused video)
           }}
         />
-        <span className="play-badge">
-          <Play size={26} fill="currentColor" />
-        </span>
-        {uploading && <span className="upload-ring">{Math.round(msg.progress * 100)}%</span>}
-      </button>
+        {sendOverlay || (
+          <span className="play-badge">
+            <Play size={26} fill="currentColor" />
+          </span>
+        )}
+      </Wrap>
     );
   }
   if (msg.type === 'voice') return <VoicePlayer src={src} duration={media.duration} progress={uploading ? msg.progress : null} />;
