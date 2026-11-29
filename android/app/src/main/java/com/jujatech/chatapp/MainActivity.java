@@ -42,6 +42,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeSessionPlugin.class);
         registerPlugin(GoogleDrivePlugin.class);
         super.onCreate(savedInstanceState);
+        // Picked photos/files are copied into the app first, so they can always be read.
+        bridge.getWebView().setWebChromeClient(new PickerChromeClient(bridge));
         handleNotificationIntent(getIntent());
         if (savedInstanceState == null) handleShareIntent(getIntent());
     }

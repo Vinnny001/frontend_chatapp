@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   Ban,
   CheckSquare,
@@ -42,7 +42,7 @@ import { QUICK_REACTIONS } from '../../lib/emoji.js';
 import { formatBytes, formatTime, linkify } from '../../lib/format.js';
 import { ContactCards } from './ContactShare.jsx';
 import { cardsOf, cardsSummary } from '../../lib/contactCard.js';
-import { ensureMedia, mediaKind, useDownloadProgress, useIsStored, useMediaSrc } from '../../lib/media.js';
+import { capturePoster, ensureMedia, mediaKind, useDownloadProgress, useIsStored, useMediaSrc, useVideoPoster } from '../../lib/media.js';
 import { shareFile } from '../../lib/share.js';
 import { connectionKind } from '../../lib/network.js';
 import { openDocument } from '../../lib/deviceFiles.js';
@@ -221,6 +221,12 @@ function MissingMedia({ type }) {
 
 /** A photo/video/file that's still being sent: "Photo on its way…" in its place. */
 function IncomingMedia({ msg }) {
+  // Normally its arrival comes straight in; if this device missed it (connection coming back,
+  // server waking up), it's asked for again while it's on screen.
+  useEffect(() => {
+    const timer = setInterval(() => useChat.getState().refreshMessage(msg.conversationId, msg.id), 20000);
+    return () => clearInterval(timer);
+  }, [msg.conversationId, msg.id]);
   const label = { image: 'Photo', video: 'Video', voice: 'Voice message', audio: 'Audio', file: msg.media?.name || 'Document' }[msg.type] || 'File';
   return (
     <div className={`media-missing media-incoming ${msg.type}`}>
@@ -305,7 +311,21 @@ function VisualMedia({ msg, uploading }) {
   // Stored copy when available (works offline); otherwise follow the auto-download rules.
   const auto = (rules[connectionKind()] || []).includes(mediaKind(msg.type));
   const { src, missing, needsDownload, downloading, download } = useMediaSrc(media.url, { auto });
+  const { poster, checked: posterChecked } = useVideoPoster(msg.type === 'video' ? media.url : null);
+  const captured = useRef(false);
 
+  // A video seen before: its saved first frame, at once (the video itself opens in the viewer).
+  if (msg.type === 'video' && poster && !missing && !needsDownload) {
+    return (
+      <button className="media-thumb video-thumb" onClick={() => openViewer({ url: media.url, type: 'video', name: media.name })}>
+        <img src={poster} alt={media.name || 'Video'} />
+        <span className="play-badge">
+          <Play size={26} fill="currentColor" />
+        </span>
+        {uploading && <span className="upload-ring">{Math.round(msg.progress * 100)}%</span>}
+      </button>
+    );
+  }
   if (missing) return <MissingMedia type={msg.type} />;
   if (needsDownload) {
     return (
@@ -318,7 +338,7 @@ function VisualMedia({ msg, uploading }) {
       />
     );
   }
-  if (!src) return <MediaLoading type={msg.type} url={media.url} size={media.size} />;
+  if (!src || (msg.type === 'video' && !posterChecked)) return <MediaLoading type={msg.type} url={media.url} size={media.size} />;
 
   if (msg.type === 'image') {
     return (
@@ -331,7 +351,23 @@ function VisualMedia({ msg, uploading }) {
   if (msg.type === 'video') {
     return (
       <button className="media-thumb" onClick={() => openViewer({ url: media.url, type: 'video', name: media.name })}>
-        <video src={`${src}#t=0.1`} preload="metadata" muted playsInline />
+        <video
+          src={`${src}#t=0.1`}
+          // (A copy on the phone: its first frame is loaded, so there's a picture, not a blank box.)
+          preload={src.startsWith('blob:') ? 'auto' : 'metadata'}
+          muted
+          playsInline
+          onLoadedData={(e) => {
+            // First time it's shown: keep this frame, so next time the chat shows a picture.
+            const video = e.currentTarget;
+            if (captured.current) return;
+            captured.current = true;
+            let done = false;
+            const grab = () => !done && (done = true) && capturePoster(media.url, video);
+            video.requestVideoFrameCallback?.(grab); // when the frame is on screen
+            setTimeout(grab, 700); // (or a little later, if that never comes for a paused video)
+          }}
+        />
         <span className="play-badge">
           <Play size={26} fill="currentColor" />
         </span>

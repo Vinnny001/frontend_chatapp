@@ -125,6 +125,9 @@ function mergeItems(...lists) {
   for (const list of lists) {
     for (const raw of list) {
       let m = e2ee.reveal(raw); // encrypted messages: the text this device decrypted
+      // (The server only marks a file still on its way; once it has arrived the mark is just
+      // absent, which must clear an earlier "on its way" copy instead of keeping it.)
+      if (!m.pending && !m.needsUpload && !m.uploading && m.uploading !== false) m = { ...m, uploading: false };
       const key = keyOf(m);
       const prev = byKey.get(key);
       if (prev?.e2eeState === 'ok' && m.e2eeState && m.e2eeState !== 'ok' && sameVersion(prev, m)) {
@@ -788,6 +791,26 @@ export const useChat = create((set, get) => {
         onProgress?.({ messages: count, files: urls.size, saved: ++saved, done: false });
       }
       onProgress?.({ messages: count, files: urls.size, saved, done: true });
+    },
+
+    /**
+     * One message fetched again from the server (a file shown as "on its way" whose arrival
+     * this device may have missed, e.g. while the connection was coming back).
+     */
+    async refreshMessage(convId, id) {
+      const m = get().threads[convId]?.items.find((x) => x.id === id);
+      if (!m?.createdAt || !isOnline()) return;
+      try {
+        const after = new Date(ts(m.createdAt) - 1).toISOString();
+        const { messages } = await api(`/api/conversations/${convId}/messages?after=${encodeURIComponent(after)}&limit=1`);
+        const fresh = messages.find((x) => x.id === id);
+        if (fresh && !fresh.uploading) {
+          keepOffline([fresh]);
+          addItems(convId, [fresh]);
+        }
+      } catch {
+        /* tried again later */
+      }
     },
 
     /** Loads older pages until the message is present, then asks the list to scroll to it. */

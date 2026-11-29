@@ -148,6 +148,62 @@ export function useIsStored(url) {
   return stored;
 }
 
+// A video's first frame, saved as a small picture the first time the video is shown: the chat
+// then shows that picture at once instead of opening and decoding every video each time.
+const posterKey = (url) => `poster:${url}`;
+
+/** React hook: { poster (src or null), checked (looked for it yet) } for a video's URL. */
+export function useVideoPoster(url) {
+  const key = url && !inMemory(url) ? posterKey(url) : null;
+  const [state, setState] = useState(() => {
+    const src = key && shownUrl(key);
+    return { poster: src || null, checked: !key || !!src };
+  });
+  useEffect(() => {
+    if (!key) {
+      setState({ poster: null, checked: true });
+      return undefined;
+    }
+    let cancelled = false;
+    let held = false;
+    const take = (blob) => {
+      if (cancelled || held || !blob) return false;
+      held = true;
+      setState({ poster: holdUrl(key, blob), checked: true });
+      return true;
+    };
+    if (shownUrl(key)) {
+      held = true;
+      setState({ poster: holdUrl(key), checked: true });
+      return () => releaseUrl(key);
+    }
+    getStoredMedia(key).then((blob) => take(blob) || (!cancelled && setState((s) => ({ ...s, checked: true }))));
+    const off = onMediaStored((u) => u === key && !held && getStoredMedia(key).then(take));
+    return () => {
+      cancelled = true;
+      off();
+      if (held) releaseUrl(key);
+    };
+  }, [key]);
+  return state;
+}
+
+/** Saves the frame a <video> is showing as that video's poster (once; best effort). */
+export async function capturePoster(url, video) {
+  if (!url || inMemory(url) || url.startsWith('pending:') || !video?.videoWidth) return;
+  try {
+    const scale = Math.min(1, 480 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+    if (blob && blob.size > 1000) await putStoredMedia(posterKey(url), blob); // (not a blank frame)
+  } catch {
+    /* (a video from another site can't be copied: shown as a video then) */
+  }
+}
+
 /** Store a file we already have (e.g. one this user just uploaded) under its final URL. */
 export const rememberMedia = (url, blob) => (downloadable(url) && blob ? putStoredMedia(url, blob) : undefined);
 

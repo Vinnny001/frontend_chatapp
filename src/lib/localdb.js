@@ -179,6 +179,11 @@ export async function deleteStoredMedia(url) {
   await d.delete('media', url).catch(() => {});
   await d.delete('mediaMeta', url).catch(() => {});
   notedUse.delete(url);
+  if (!url.startsWith('poster:')) {
+    // (a video's saved first frame goes with it)
+    await d.delete('media', `poster:${url}`).catch(() => {});
+    await d.delete('mediaMeta', `poster:${url}`).catch(() => {});
+  }
 }
 
 // Told when a file is saved on the device (a document shows as downloaded at once).
