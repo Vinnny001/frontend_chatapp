@@ -51,7 +51,7 @@ export default function AuthScreen() {
   };
 
   return (
-    <div className="auth">
+    <div className={`auth ${waiting ? 'auth-waiting' : ''}`}>
       <section className="auth-hero">
         <div className="auth-brand">
           <span className="brand-mark">

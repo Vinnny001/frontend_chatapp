@@ -76,7 +76,9 @@ export default function ApprovalScreen() {
   }
 
   if (!approval) return null;
-  const others = approval.devices?.length ? approval.devices.join(', ') : 'your other device';
+  // (Each device once: two phones of the same model are one name; “A, B or C”.)
+  const names = [...new Set((approval.devices || []).filter(Boolean))];
+  const others = !names.length ? 'your other device' : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
 
   if (state !== 'pending') {
     return (
@@ -103,7 +105,7 @@ export default function ApprovalScreen() {
           <h2>Approve on your other device</h2>
           <p>
             Open ChatApp on <strong>{others}</strong> and allow this sign-in.{' '}
-            {qr ? 'Scan this code with it, or tap the number below:' : 'When asked, tap this number:'}
+            {qr ? 'When asked, tap this number on it, or scan the code:' : 'When asked, tap this number:'}
           </p>
           {qr && <img className="approval-qr" src={qr} alt="QR code to scan with your other device" width={200} height={200} />}
           <div className="approval-number" aria-label={`Number ${approval.request.match}`}>

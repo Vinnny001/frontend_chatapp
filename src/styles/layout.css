@@ -79,7 +79,9 @@
 /* ---------- auth ---------- */
 
 .auth {
-  min-height: 100dvh;
+  /* (a fixed height, so it scrolls itself: the page around it never scrolls) */
+  height: 100%;
+  height: 100dvh;
   display: grid;
   grid-template-columns: 1.1fr 1fr;
   background:
@@ -246,6 +248,15 @@
   .auth-card {
     margin-top: 20px;
     padding: 22px;
+  }
+
+  /* Waiting for approval on a phone: the number and code come first, nothing pushes them down */
+  .auth-waiting .auth-hero {
+    display: none;
+  }
+  .auth-waiting .auth-card {
+    margin-top: calc(16px + env(safe-area-inset-top));
+    margin-bottom: calc(16px + env(safe-area-inset-bottom));
   }
 }
 

@@ -3465,3 +3465,26 @@ body:has(.admin-page) .modal-backdrop {
   flex: none;
   min-width: 0;
 }
+/* Phones: the number (what's tapped on the other device) first, a smaller code under it */
+@media (max-width: 600px) {
+  .approval h2 {
+    font-size: 19px;
+  }
+  .approval-number {
+    order: 1;
+    font-size: 48px;
+  }
+  .approval-qr {
+    order: 2;
+    width: 168px;
+    height: 168px;
+  }
+  .approval-waiting,
+  .approval .form-error,
+  .approval > .link-btn {
+    order: 3;
+  }
+  .approval-cancel {
+    order: 4;
+  }
+}
