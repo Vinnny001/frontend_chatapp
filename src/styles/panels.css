@@ -3159,3 +3159,309 @@ button.composer-locked.blocked {
 .restore-offer-text span {
   color: var(--text-2);
 }
+
+/* ---------- admin: reports workflow, accounts, activity ---------- */
+.admin-tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.admin-stat.link {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-stat.link:hover {
+  border-color: var(--accent);
+}
+.admin-stats.compact {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.admin-stats.compact .admin-stat-value {
+  font-size: 18px;
+}
+.admin-todo {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--danger);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--danger) 6%, var(--panel));
+}
+.admin-todo-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-todo-item svg:last-child {
+  margin-left: auto;
+  color: var(--text-3);
+}
+.admin-select {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+.admin-filter-tabs {
+  flex-wrap: wrap;
+}
+.admin-table tr.clickable {
+  cursor: pointer;
+}
+.admin-table tr.clickable:hover td,
+.admin-table tr.clickable:focus-visible td {
+  background: var(--accent-soft);
+}
+.admin-report-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-report-row:hover {
+  border-color: var(--accent);
+}
+.admin-report-row-main {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.admin-report-row-main > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-report-row-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+}
+.admin-badge svg {
+  vertical-align: -2px;
+}
+.admin-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-person:disabled {
+  cursor: default;
+}
+.admin-block {
+  display: block;
+}
+.admin-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+.admin-facts dt {
+  color: var(--text-2);
+}
+.admin-facts dd {
+  margin: 0;
+}
+.admin-decision,
+.admin-history {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.admin-decision h3,
+.admin-history h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+}
+.admin-decision.closed h3 {
+  color: var(--accent);
+}
+.admin-decision-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.admin-option {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.admin-option span {
+  display: grid;
+  gap: 2px;
+}
+.admin-option small {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.admin-option.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.admin-option.danger.active {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.admin-option input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.admin-field {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.admin-field > span {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.admin-field input,
+.admin-field textarea {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.admin-history-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+.admin-history-row:last-child {
+  border-bottom: 0;
+}
+.admin-history-row > span:first-child {
+  flex: 1;
+  min-width: 180px;
+}
+.admin-history-row.link {
+  width: 100%;
+  cursor: pointer;
+}
+.admin-history-row .admin-badge {
+  margin-left: 0;
+}
+.admin-activity {
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.admin-report-detail {
+  display: grid;
+  gap: 14px;
+}
+.admin-report-detail > .btn {
+  justify-self: start;
+}
+.modal.admin-user-modal {
+  width: min(720px, calc(100vw - 32px));
+}
+.admin-user {
+  display: grid;
+  gap: 14px;
+}
+.admin-user-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.admin-user-head h3 {
+  margin: 0 0 2px;
+  font-size: 18px;
+}
+.admin-warn {
+  margin-top: 4px;
+  color: var(--danger);
+  font-weight: 600;
+  font-size: 13px;
+}
+.admin-user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.btn.btn-ghost.danger {
+  color: var(--danger);
+}
+@media (max-width: 600px) {
+  .admin-toolbar {
+    flex-wrap: wrap;
+  }
+  .admin-facts {
+    grid-template-columns: 1fr;
+  }
+  .admin-facts dt {
+    margin-top: 6px;
+  }
+}
+/* Dialogs opened from the admin page (account details, confirmations) show above it. */
+body:has(.admin-page) .modal-backdrop {
+  z-index: 160;
+}
+.admin-history-row > .admin-badge:first-child {
+  flex: none;
+  min-width: 0;
+}

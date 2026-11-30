@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Archive, CircleDashed, Download, FileUp, HelpCircle, Images, LogOut, Shield, MessageSquarePlus, MoreVertical, Phone, Search, Settings, Star, Users, X } from 'lucide-react';
 import CallsPanel from './CallsPanel.jsx';
 import BlockedPanel from './BlockedPanel.jsx';
@@ -21,6 +21,7 @@ import { unseenCount, useStatus } from '../../store/status.js';
 import { useAuth } from '../../store/auth.js';
 import { conversationTitle, previewText, useChat } from '../../store/chat.js';
 import { useUI } from '../../store/ui.js';
+import { useAdmin } from '../../store/admin.js';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -79,6 +80,10 @@ export default function Sidebar() {
   }, [all, query, filter, me, activeId]);
 
   const Panel = panel && PANELS[panel];
+  // Admins: open reports and support requests waiting for an answer (a dot on the menu).
+  const isAdmin = !!user?.isAdmin;
+  useEffect(() => useAdmin.getState().setEnabled(isAdmin), [isAdmin]);
+  const adminPending = useAdmin((s) => s.pending.reports + s.pending.support);
 
   return (
     <aside className="sidebar">
@@ -101,14 +106,15 @@ export default function Sidebar() {
           <MessageSquarePlus size={20} />
         </button>
         <button
-          className="icon-btn"
-          aria-label="Menu"
+          className="icon-btn status-btn"
+          aria-label={adminPending ? `Menu, ${adminPending} to review in Admin` : 'Menu'}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
             setMenu({ x: r.right - 200, y: r.bottom + 4 });
           }}
         >
           <MoreVertical size={20} />
+          {adminPending > 0 && <span className="status-dot" />}
         </button>
       </header>
 
@@ -171,7 +177,7 @@ export default function Sidebar() {
             { label: 'New group', icon: Users, onClick: () => openPanel('newGroup') },
             { label: 'Media hub', icon: Images, onClick: () => openPanel('hub') },
             { label: 'Calls', icon: Phone, onClick: () => openPanel('calls') },
-            user?.isAdmin && { label: 'Admin', icon: Shield, onClick: () => useUI.getState().setAdminOpen(true) },
+            user?.isAdmin && { label: adminPending ? `Admin (${adminPending} to review)` : 'Admin', icon: Shield, onClick: () => useUI.getState().setAdminOpen(true) },
             { label: 'Starred messages', icon: Star, onClick: () => openPanel('starred') },
             // (With no chat or chat info open: export several chats at once.)
             !activeId && !infoOpen && { label: 'Export chats', icon: Download, onClick: () => setExporting(true) },

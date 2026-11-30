@@ -214,6 +214,15 @@ h3 {
   background: var(--accent-strong);
 }
 
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
 .btn-ghost {
   color: var(--accent);
 }

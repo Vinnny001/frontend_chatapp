@@ -19,6 +19,7 @@ import { loginRequests } from '../components/LoginRequestPrompt.jsx';
 import * as e2ee from './e2ee/index.js';
 import { useStatus } from '../store/status.js';
 import { supportUpdated } from './supportEvents.js';
+import { adminUpdated } from '../store/admin.js';
 import { tokenDeviceId } from './device.js';
 import { receiveShare } from '../components/chat/ShareTargetDialog.jsx';
 
@@ -177,6 +178,8 @@ export function useRealtime(session) {
     socket.on('scheduled:update', (p) => useChat.getState().onScheduledUpdate(p));
     // Help: support replied to one of my requests (or an admin's inbox changed).
     socket.on('support:update', (p) => supportUpdated(p));
+    // Admins: a new report (or one was handled): the badge and the admin page refresh.
+    socket.on('admin:update', (p) => adminUpdated(p));
     socket.on('message:removed', (p) => useChat.getState().onMessageRemoved(p));
     socket.on('receipt', (r) => useChat.getState().onReceipt(r));
     socket.on('typing', (t) => useChat.getState().onTyping(t));
