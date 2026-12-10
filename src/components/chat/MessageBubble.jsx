@@ -12,6 +12,9 @@ import {
   Forward,
   Info,
   Lock,
+  LockOpen,
+  CheckCircle2,
+  Wallet,
   Pencil,
   Phone,
   Pin,
@@ -654,6 +657,53 @@ function CallBubble({ msg, conv, me }) {
   );
 }
 
+/**
+ * A payment record (server-made, not end-to-end encrypted: PRV-02/03). It can't be edited or
+ * deleted for everyone; tapping it opens the wallet.
+ */
+function PaymentBubble({ msg, me }) {
+  const { menu, open, close, longPress } = useContextMenu();
+  const p = msg.payment || {};
+  const outgoing = p.from === me;
+  const amount = `KES ${Number(p.amount || 0).toLocaleString('en-KE')}`;
+  return (
+    <div
+      className={`msg-row ${outgoing ? 'out' : 'in'}`}
+      data-mid={msg.id}
+      onContextMenu={open}
+      onClickCapture={longPress.onClickCapture}
+      onTouchStart={longPress.onTouchStart}
+      onTouchMove={longPress.onTouchMove}
+      onTouchEnd={longPress.onTouchEnd}
+    >
+      <div className="msg-stack">
+        <button type="button" className="bubble payment-bubble" onClick={() => useUI.getState().openPanel('wallet')}>
+          <span className="payment-kind">{outgoing ? 'You sent' : 'You received'}</span>
+          <span className="payment-amount">{amount}</span>
+          {p.note && <span className="payment-note">“{p.note}”</span>}
+          <span className="payment-meta">
+            <CheckCircle2 size={12} /> Completed · free · {formatTime(msg.createdAt)}
+          </span>
+          <span className="payment-record" title="Payment records are not end-to-end encrypted, so money can be accounted for and disputes resolved">
+            <LockOpen size={11} /> Payment record
+          </span>
+        </button>
+      </div>
+      {menu && (
+        <Menu
+          x={menu.x}
+          y={menu.y}
+          onClose={close}
+          items={[
+            { label: 'Open wallet', icon: Wallet, onClick: () => useUI.getState().openPanel('wallet') },
+            { label: 'Delete for me', icon: Trash2, danger: true, onClick: () => useChat.getState().deleteMessage(msg, false) },
+          ]}
+        />
+      )}
+    </div>
+  );
+}
+
 const E2EE_LABELS = {
   before: 'Sent before this device was linked',
   failed: 'This message can’t be shown on this device',
@@ -714,6 +764,7 @@ function MessageBubble({ msg, conv, me, grouped, flash }) {
     );
   }
   if (isCallMessage(msg)) return <CallBubble msg={msg} conv={conv} me={me} />;
+  if (msg.type === 'payment' && msg.payment && !msg.deletedForEveryone) return <PaymentBubble msg={msg} me={me} />;
 
   const mine = msg.sender === me;
   const status = messageStatus(msg, conv, me);

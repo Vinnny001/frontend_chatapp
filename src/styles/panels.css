@@ -3488,3 +3488,356 @@ body:has(.admin-page) .modal-backdrop {
     order: 4;
   }
 }
+
+/* ---------- wallet ---------- */
+.wallet,
+.wallet-off,
+.optin,
+.legal-page {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px 24px;
+}
+.wallet-off {
+  justify-items: center;
+  text-align: center;
+  padding-top: 40px;
+}
+.wallet-off h3,
+.optin-step h3,
+.legal-page h3 {
+  margin: 0;
+}
+.optin-icon {
+  color: var(--accent);
+}
+.wallet-card {
+  display: grid;
+  gap: 4px;
+  padding: 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #0b8f6a, #075e54);
+  color: #fff;
+  box-shadow: 0 10px 30px rgba(7, 94, 84, 0.35);
+}
+.wallet-card-label,
+.wallet-card-name {
+  opacity: 0.85;
+  font-size: 13px;
+}
+.wallet-balance {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.wallet-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.wallet-action {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wallet-action:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+.wallet-tip {
+  margin: 0;
+}
+.txn-list {
+  display: grid;
+}
+.txn-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.txn-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--panel-2);
+  color: var(--text-2);
+}
+.txn-icon.in {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.txn-main {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.txn-main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.txn-main small {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.txn-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.txn-amount.in {
+  color: var(--accent);
+}
+.txn-amount.failed {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.txn-row.pending .txn-amount,
+.txn-row.processing .txn-amount {
+  opacity: 0.6;
+}
+.wallet-settings {
+  display: grid;
+}
+.wallet-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wallet-row > svg:first-child {
+  color: var(--text-2);
+}
+.wallet-row span {
+  display: grid;
+  flex: 1;
+}
+.wallet-row small {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.wallet-privacy {
+  margin: 10px 6px 0;
+}
+.optin-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.optin-progress {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+}
+.optin-progress span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.optin-progress span.on {
+  background: var(--accent);
+}
+.optin-step {
+  display: grid;
+  gap: 12px;
+}
+.optin-step.center {
+  justify-items: center;
+  text-align: center;
+  padding-top: 30px;
+}
+.optin-points {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+.optin-notice {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--panel-2);
+  font-size: 13.5px;
+}
+.optin-notice svg {
+  flex: none;
+  color: var(--accent);
+}
+.optin-notice p {
+  margin: 0;
+}
+.optin-consents {
+  display: grid;
+  gap: 4px;
+}
+.optin-consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.optin-consent input {
+  flex: none;
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.optin-consent .link-btn {
+  padding: 0;
+  font-weight: 600;
+}
+.segmented.optin-idtype {
+  grid-template-columns: 1fr 1fr;
+}
+.pin-field {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.pin-input {
+  height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 26px;
+  letter-spacing: 0.5em;
+  text-align: center;
+}
+.pin-input:focus {
+  outline: 2px solid var(--accent);
+  border-color: transparent;
+}
+.legal-back {
+  justify-self: start;
+}
+.legal-section h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.legal-section p {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.legal-draft {
+  font-style: italic;
+}
+
+/* money dialogs */
+.money-form,
+.money-result {
+  display: grid;
+  gap: 12px;
+}
+.money-result {
+  justify-items: center;
+  text-align: center;
+  padding: 8px 0;
+}
+.money-result p {
+  margin: 0;
+}
+.money-result .ok {
+  color: var(--accent);
+}
+.money-result .bad {
+  color: var(--danger);
+}
+.money-result .spin {
+  color: var(--accent);
+  animation: progress-spin 1s linear infinite;
+}
+.money-amount {
+  font-size: 28px !important;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.money-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.money-confirm {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--panel-2);
+  text-align: center;
+}
+.money-big {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.money-note {
+  margin-top: 4px;
+  font-style: italic;
+}
+.money-breakdown {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--panel-2);
+  font-size: 14px;
+}
+.money-breakdown strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.money-breakdown span:nth-last-child(2),
+.money-breakdown strong:last-child {
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.admin-ok {
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  color: var(--accent);
+}
+.admin-ok svg,
+.admin-todo strong svg {
+  vertical-align: -3px;
+}

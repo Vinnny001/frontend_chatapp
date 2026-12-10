@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Archive, CircleDashed, Download, FileUp, HelpCircle, Images, LogOut, Shield, MessageSquarePlus, MoreVertical, Phone, Search, Settings, Star, Users, X } from 'lucide-react';
+import { Archive, CircleDashed, Download, FileUp, HelpCircle, Images, LogOut, Shield, MessageSquarePlus, MoreVertical, Phone, Search, Settings, Star, Users, Wallet, X } from 'lucide-react';
 import CallsPanel from './CallsPanel.jsx';
 import BlockedPanel from './BlockedPanel.jsx';
 import DevicesPanel from './DevicesPanel.jsx';
@@ -17,6 +17,7 @@ import SettingsPanel from './SettingsPanel.jsx';
 import StarredPanel from './StarredPanel.jsx';
 import StatusPanel from '../status/StatusPanel.jsx';
 import HelpPanel from '../help/HelpPanel.jsx';
+import WalletPanel from '../wallet/WalletPanel.jsx';
 import { unseenCount, useStatus } from '../../store/status.js';
 import { useAuth } from '../../store/auth.js';
 import { conversationTitle, previewText, useChat } from '../../store/chat.js';
@@ -38,7 +39,7 @@ function MediaHubPanel() {
   );
 }
 
-const PANELS = { help: HelpPanel, status: StatusPanel, newChat: NewChatPanel, newGroup: NewGroupPanel, settings: SettingsPanel, starred: StarredPanel, calls: CallsPanel, hub: MediaHubPanel, blocked: BlockedPanel, devices: DevicesPanel };
+const PANELS = { wallet: WalletPanel, help: HelpPanel, status: StatusPanel, newChat: NewChatPanel, newGroup: NewGroupPanel, settings: SettingsPanel, starred: StarredPanel, calls: CallsPanel, hub: MediaHubPanel, blocked: BlockedPanel, devices: DevicesPanel };
 
 export default function Sidebar() {
   const user = useAuth((s) => s.user);
@@ -178,6 +179,7 @@ export default function Sidebar() {
             { label: 'Media hub', icon: Images, onClick: () => openPanel('hub') },
             { label: 'Calls', icon: Phone, onClick: () => openPanel('calls') },
             user?.isAdmin && { label: adminPending ? `Admin (${adminPending} to review)` : 'Admin', icon: Shield, onClick: () => useUI.getState().setAdminOpen(true) },
+            { label: 'Wallet', icon: Wallet, onClick: () => openPanel('wallet') },
             { label: 'Starred messages', icon: Star, onClick: () => openPanel('starred') },
             // (With no chat or chat info open: export several chats at once.)
             !activeId && !infoOpen && { label: 'Export chats', icon: Download, onClick: () => setExporting(true) },

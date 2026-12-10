@@ -20,6 +20,7 @@ import * as e2ee from './e2ee/index.js';
 import { useStatus } from '../store/status.js';
 import { supportUpdated } from './supportEvents.js';
 import { adminUpdated } from '../store/admin.js';
+import { useWallet } from '../store/wallet.js';
 import { tokenDeviceId } from './device.js';
 import { receiveShare } from '../components/chat/ShareTargetDialog.jsx';
 
@@ -180,6 +181,8 @@ export function useRealtime(session) {
     socket.on('support:update', (p) => supportUpdated(p));
     // Admins: a new report (or one was handled): the badge and the admin page refresh.
     socket.on('admin:update', (p) => adminUpdated(p));
+    // My wallet changed (a top-up arrived, money received, a withdrawal paid or failed).
+    socket.on('wallet:update', (p) => useWallet.getState().onUpdate(p));
     socket.on('message:removed', (p) => useChat.getState().onMessageRemoved(p));
     socket.on('receipt', (r) => useChat.getState().onReceipt(r));
     socket.on('typing', (t) => useChat.getState().onTyping(t));

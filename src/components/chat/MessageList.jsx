@@ -86,7 +86,7 @@ export default function MessageList({ conv }) {
           <div className="system-pill intro">
             {conv.disappearingSeconds > 0 && <Timer size={13} />}
             {conv.e2ee
-              ? '🔒 Messages are end-to-end encrypted. No one outside this chat, not even ChatApp, can read them.'
+              ? '🔒 Messages are end-to-end encrypted. No one outside this chat, not even ChatApp, can read them. Payment records are not end-to-end encrypted.'
               : conv.type === 'group'
                 ? 'Messages in this group sync in real time across all your devices.'
                 : 'This is the beginning of your conversation.'}

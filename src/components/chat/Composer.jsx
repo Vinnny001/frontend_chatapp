@@ -13,6 +13,7 @@ import { useAuth } from '../../store/auth.js';
 import { canSendIn, conversationTitle, useChat } from '../../store/chat.js';
 import { copyPicked, skippedText } from '../../lib/pickedFiles.js';
 import { toast, useUI } from '../../store/ui.js';
+import { SendMoneyDialog } from '../wallet/MoneyDialogs.jsx';
 
 const TYPING_THROTTLE_MS = 2500;
 const TYPING_IDLE_MS = 4000;
@@ -86,6 +87,10 @@ export default function Composer({ conv, droppedFiles, onDroppedHandled }) {
   const [text, setText] = useState(() => state.draft || '');
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [attachMenu, setAttachMenu] = useState(null);
+  const [paying, setPaying] = useState(false);
+  // One-to-one chats: the gold KES button sends money to the other person (free).
+  const myId = useAuth((s) => s.user?.id);
+  const payPeer = conv.type === 'direct' ? conv.participants.find((p) => p.id !== myId) || null : null;
   const [files, setFiles] = useState(null);
   const [pollOpen, setPollOpen] = useState(false);
   const [scheduling, setScheduling] = useState(false);
@@ -360,6 +365,11 @@ export default function Composer({ conv, droppedFiles, onDroppedHandled }) {
                 <Paperclip size={21} />
               </button>
             )}
+            {!editing && !text && payPeer && (
+              <button className="kes-btn" aria-label="Send money" title="Send money (free)" onClick={() => setPaying(true)}>
+                KES
+              </button>
+            )}
             <div className="composer-field">
               <div ref={backdrop} className="composer-highlight" aria-hidden="true">
                 {mentions.highlighted}
@@ -467,6 +477,9 @@ export default function Composer({ conv, droppedFiles, onDroppedHandled }) {
         />
       ))}
 
+      {paying && payPeer && (
+        <SendMoneyDialog peer={{ id: payPeer.id, name: conversationTitle(conv, myId) }} conversationId={conv.id} onClose={() => setPaying(false)} />
+      )}
       {pollOpen && (
         <PollComposer
           onClose={() => setPollOpen(false)}

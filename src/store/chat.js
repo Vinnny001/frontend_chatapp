@@ -1720,6 +1720,10 @@ export function previewText(msg) {
   }
   const labels = { image: '📷 Photo', video: '🎥 Video', voice: '🎤 Voice message', audio: '🎵 Audio', file: '📄 ' };
   if (msg.type === 'poll') return `📊 ${msg.poll?.question || 'Poll'}`;
+  if (msg.type === 'payment' && msg.payment) {
+    const amount = `KES ${Number(msg.payment.amount || 0).toLocaleString('en-KE')}`;
+    return `💸 ${msg.payment.from === meId() ? `You sent ${amount}` : `Received ${amount}`}${msg.payment.note ? ` · ${msg.payment.note}` : ''}`;
+  }
   if (msg.type === 'contact') return cardsSummary(cardsOf(msg));
   if (msg.viewOnce) return msg.type === 'video' ? '🎥 Video (view once)' : '📷 Photo (view once)';
   if (msg.e2ee && msg.e2eeState !== 'ok' && !msg.text) return msg.e2eeState === 'before' ? '🔒 Message from before this device was linked' : '🔒 Message';

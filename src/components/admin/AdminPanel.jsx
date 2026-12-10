@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AdminSupport from "./AdminSupport.jsx";
+import AdminMoney from "./AdminMoney.jsx";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft,
@@ -59,6 +60,12 @@ const LOG_LABEL = {
   "user.signedOut": "signed out everywhere",
   "user.emailConfirmed": "confirmed the email of",
   "user.messaged": "messaged",
+  "money.commissionWithdrawn": "withdrew ChatApp commission",
+  "money.settings": "changed fees and limits",
+  "money.ledgerChecked": "checked the ledger",
+  "money.payoutChecked": "asked M-Pesa about a payout for",
+  "money.payoutConfirmed": "confirmed a payout as paid for",
+  "money.payoutRefunded": "refunded a payout for",
 };
 const until = (d) =>
   new Date(d).toLocaleString(undefined, {
@@ -1267,6 +1274,31 @@ function UserDetail({ userId, onClose, openReport }) {
           </div>
 
           <section className="admin-history">
+            <h3>Wallet</h3>
+            {!u.wallet ? (
+              <p className="admin-muted">Payments are off (chat only).</p>
+            ) : (
+              <>
+                <div className="admin-history-row">
+                  <span>
+                    <strong>KES {Number(u.wallet.balance).toLocaleString("en-KE")}</strong> · {u.wallet.fullName}
+                  </span>
+                  <span className="admin-muted">
+                    {u.wallet.idType === "passport" ? "Passport" : "ID"} …{u.wallet.idLast}
+                  </span>
+                </div>
+                <div className="admin-history-row">
+                  <span className="admin-muted">
+                    Withdrawals to {u.wallet.destination || "not set"} · confirmed numbers:{" "}
+                    {u.wallet.confirmedNumbers.join(", ") || "none"}
+                  </span>
+                  <span className="admin-muted">since {formatListTime(u.wallet.since)}</span>
+                </div>
+              </>
+            )}
+          </section>
+
+          <section className="admin-history">
             <h3>
               <Flag size={16} /> Reports about them
             </h3>
@@ -1443,6 +1475,7 @@ export default function AdminPanel() {
             ["reports", "Reports", pending.reports],
             ["users", "Users"],
             ["support", "Support", pending.support],
+            ["money", "Money"],
             ["activity", "Activity"],
           ].map(([id, label, count]) => (
             <button
@@ -1478,6 +1511,7 @@ export default function AdminPanel() {
         {tab === "support" && (
           <AdminSupport onCount={() => useAdmin.getState().refresh()} />
         )}
+        {tab === "money" && <AdminMoney openUser={setUserId} />}
         {tab === "activity" && <Activity openUser={setUserId} />}
       </main>
       {userId && (

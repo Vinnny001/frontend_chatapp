@@ -8,10 +8,11 @@ export const getApiToken = () => token;
 export const setUnauthorizedHandler = (fn) => (onUnauthorized = fn);
 
 export class ApiError extends Error {
-  constructor(status, message, errors) {
+  constructor(status, message, errors, code) {
     super(message);
     this.status = status;
     this.errors = errors;
+    this.code = code; // the server's machine-readable reason (e.g. recipient_not_opted_in)
   }
 }
 
@@ -34,7 +35,7 @@ export async function api(path, { method = 'GET', body, headers: extra } = {}) {
   if (!res.ok) {
     // (data.code says why: 'expired', 'signed-out', 'revoked'...)
     if (res.status === 401 && token) onUnauthorized(data.code);
-    throw new ApiError(res.status, data.message || `Request failed (${res.status})`, data.errors);
+    throw new ApiError(res.status, data.message || `Request failed (${res.status})`, data.errors, data.code);
   }
   return data;
 }

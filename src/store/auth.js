@@ -9,6 +9,7 @@ import { eraseLocalDb } from '../lib/localdb.js';
 import { clearCache } from '../lib/cache.js';
 import { clearNativeSession, setNativeSession } from '../lib/native.js';
 import { canLink, linkCode, newLinkKey } from '../lib/e2ee/link.js';
+import { useWallet } from './wallet.js';
 
 const initialToken = storage.get('auth.token');
 setApiToken(initialToken);
@@ -232,6 +233,7 @@ export const useAuth = create((set, get) => ({
       stopE2ee({ wipe: true }).catch(() => {});
     }
     clearNativeSession();
+    useWallet.getState().reset(); // (the next person on this phone never sees this wallet)
     setApiToken(null);
     storage.set('auth.token', null);
     storage.set('auth.user', null);

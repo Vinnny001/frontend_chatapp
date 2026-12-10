@@ -1,0 +1,177 @@
+import { useEffect, useState } from 'react';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, FileText, KeyRound, Lock, Phone, Plus, Send, Wallet as WalletIcon } from 'lucide-react';
+import SidePanel from '../sidebar/SidePanel.jsx';
+import OptInFlow from './OptInFlow.jsx';
+import LegalPage, { LEGAL_TITLES } from './LegalPage.jsx';
+import { ChangePinDialog, DestinationDialog, TopUpDialog, WithdrawDialog } from './MoneyDialogs.jsx';
+import { formatKes, useWallet } from '../../store/wallet.js';
+import { useUI } from '../../store/ui.js';
+import { useChat } from '../../store/chat.js';
+import { formatListTime } from '../../lib/format.js';
+
+const KIND = { topup: 'Top-up', send: 'Sent', withdrawal: 'Withdrawal' };
+const STATUS = { pending: 'Waiting for M-Pesa', processing: 'On its way', failed: 'Failed', review: 'Being checked' };
+
+function TxnRow({ t }) {
+  const incoming = t.direction === 'in';
+  const title =
+    t.kind === 'send' ? (incoming ? `From ${t.counterparty?.name || 'someone'}` : `To ${t.counterparty?.name || 'someone'}`) : t.kind === 'topup' ? `Top-up from ${t.phone || 'M-Pesa'}` : `Withdrawal to ${t.phone}`;
+  return (
+    <button
+      type="button"
+      className={`txn-row ${t.status}`}
+      onClick={() => {
+        if (t.conversationId) {
+          useChat.getState().openConversation(t.conversationId);
+          useUI.getState().closePanel();
+        }
+      }}
+    >
+      <span className={`txn-icon ${incoming ? 'in' : 'out'}`}>{incoming ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}</span>
+      <span className="txn-main">
+        <strong>{title}</strong>
+        <small>
+          {KIND[t.kind]} · {formatListTime(t.createdAt)}
+          {t.note ? ` · ${t.note}` : ''}
+          {t.fee ? ` · fee ${formatKes(t.fee)}` : ''}
+          {STATUS[t.status] ? ` · ${STATUS[t.status]}` : ''}
+          {t.status === 'failed' && t.resultDesc ? `: ${t.resultDesc}` : ''}
+        </small>
+      </span>
+      <span className={`txn-amount ${incoming ? 'in' : ''} ${t.status === 'failed' ? 'failed' : ''}`}>
+        {incoming ? '+' : '−'}
+        {formatKes(t.total ?? t.amount)}
+      </span>
+    </button>
+  );
+}
+
+/** Menu → Wallet: turn on payments, the balance, top up / withdraw, history and settings. */
+export default function WalletPanel() {
+  const { wallet, transactions, hasMore } = useWallet();
+  const [view, setView] = useState('main'); // main | optin | legal:<type>
+  const [dialog, setDialog] = useState(null); // topup | withdraw | pin | number
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    useWallet
+      .getState()
+      .load()
+      .then((w) => w.optedIn && useWallet.getState().loadTransactions())
+      .catch((e) => setError(e.message));
+  }, []);
+
+  if (view.startsWith('legal:')) {
+    return (
+      <SidePanel title="Wallet" onBack={() => setView('main')}>
+        <LegalPage type={view.slice(6)} onBack={() => setView('main')} />
+      </SidePanel>
+    );
+  }
+
+  if (!wallet) {
+    return (
+      <SidePanel title="Wallet">
+        {error ? <p className="form-error">{error}</p> : <p className="panel-empty">Loading…</p>}
+      </SidePanel>
+    );
+  }
+
+  // (The flow stays on screen through its last step, "Payments are on", after the wallet exists.)
+  if (!wallet.optedIn || view === 'optin') {
+    return (
+      <SidePanel title="Wallet">
+        {view === 'optin' ? (
+          <OptInFlow wallet={wallet} onCancel={() => setView('main')} onDone={() => setView('main')} />
+        ) : (
+          <div className="wallet-off">
+            <WalletIcon size={48} className="optin-icon" />
+            <h3>Payments are off</h3>
+            <p className="hint">Turn on payments to top up with M-Pesa, send money to anyone on ChatApp for free, and withdraw to M-Pesa.</p>
+            <button className="btn btn-primary" onClick={() => setView('optin')}>
+              Turn on payments
+            </button>
+          </div>
+        )}
+      </SidePanel>
+    );
+  }
+
+  const d = wallet.destination;
+  const numberState = !d ? 'Not set yet · tap to set' : !d.confirmed ? `${d.phone} · confirm by topping up from it` : d.holdUntil ? `${d.phone} · usable from ${new Date(d.holdUntil).toLocaleString()}` : `${d.phone} · confirmed`;
+  return (
+    <SidePanel title="Wallet">
+      <div className="wallet">
+        <section className="wallet-card">
+          <span className="wallet-card-label">Balance</span>
+          <strong className="wallet-balance">{formatKes(wallet.balance)}</strong>
+          <span className="wallet-card-name">{wallet.fullName}</span>
+          <div className="wallet-actions">
+            <button className="wallet-action" onClick={() => setDialog('topup')}>
+              <Plus size={20} />
+              Top up
+            </button>
+            <button className="wallet-action" onClick={() => useUI.getState().closePanel()} title="Open a chat and tap KES to send">
+              <Send size={20} />
+              Send
+            </button>
+            <button className="wallet-action" onClick={() => setDialog('withdraw')}>
+              <ArrowUpRight size={20} />
+              Withdraw
+            </button>
+          </div>
+        </section>
+        <p className="hint wallet-tip">To send money, open a chat and tap the gold KES button. Sending to anyone on ChatApp is free.</p>
+        {wallet.pinLockedUntil && <p className="form-error">Too many wrong PINs: money actions are locked until {new Date(wallet.pinLockedUntil).toLocaleTimeString()}.</p>}
+
+        <h3 className="section-label">Activity</h3>
+        <div className="txn-list">
+          {transactions === null && <p className="panel-empty">Loading…</p>}
+          {transactions?.length === 0 && <p className="panel-empty">No transactions yet. Top up to get started.</p>}
+          {transactions?.map((t) => (
+            <TxnRow key={t.id} t={t} />
+          ))}
+          {hasMore && (
+            <button className="btn btn-ghost" onClick={() => useWallet.getState().loadTransactions({ more: true })}>
+              Load more
+            </button>
+          )}
+        </div>
+
+        <h3 className="section-label">Security and settings</h3>
+        <div className="settings-group wallet-settings">
+          <button className="wallet-row" onClick={() => setDialog('number')}>
+            <Phone size={18} />
+            <span>
+              Withdrawal number
+              <small>{numberState}</small>
+            </span>
+            <ChevronRight size={18} />
+          </button>
+          <button className="wallet-row" onClick={() => setDialog('pin')}>
+            <KeyRound size={18} />
+            <span>Change PIN</span>
+            <ChevronRight size={18} />
+          </button>
+          {Object.entries(LEGAL_TITLES).map(([type, title]) => (
+            <button key={type} className="wallet-row" onClick={() => setView(`legal:${type}`)}>
+              <FileText size={18} />
+              <span>
+                {title}
+                <small>Accepted version {wallet.consents.find((c) => c.type === type)?.version}</small>
+              </span>
+              <ChevronRight size={18} />
+            </button>
+          ))}
+          <p className="hint wallet-privacy">
+            <Lock size={14} /> Chats are end-to-end encrypted. Payment records are not, so money can be accounted for and disputes resolved.
+          </p>
+        </div>
+      </div>
+      {dialog === 'topup' && <TopUpDialog onClose={() => setDialog(null)} />}
+      {dialog === 'withdraw' && <WithdrawDialog onClose={() => setDialog(null)} onTopUp={() => setDialog('topup')} onSetNumber={() => setDialog('number')} />}
+      {dialog === 'pin' && <ChangePinDialog onClose={() => setDialog(null)} />}
+      {dialog === 'number' && <DestinationDialog onClose={() => setDialog(null)} />}
+    </SidePanel>
+  );
+}
