@@ -487,6 +487,7 @@ h3 {
 .modal-backdrop {
   position: fixed;
   inset: 0;
+  overflow-y: auto;
   z-index: 90;
   display: grid;
   place-items: center;
@@ -499,7 +500,9 @@ h3 {
   display: flex;
   flex-direction: column;
   width: min(460px, 100%);
+  max-height: min(680px, 90vh); /* (older Android WebViews don't know dvh) */
   max-height: min(680px, 90dvh);
+  min-height: 0;
   border-radius: var(--radius-lg);
   background: var(--panel);
   box-shadow: var(--shadow-lg);
@@ -518,7 +521,11 @@ h3 {
 }
 
 .modal-body {
+  /* (min-height 0: lets the body shrink and scroll instead of being cut off on short screens) */
+  min-height: 0;
+  flex: 1 1 auto;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0 12px 12px;
 }
 

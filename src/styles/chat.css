@@ -3190,3 +3190,20 @@ button.ring-disc:active {
 .ag-wide.modal {
   width: min(860px, 96vw);
 }
+/* ⋮ menu: the Wallet stands out in gold */
+.menu-item.menu-wallet {
+  margin: 4px 6px;
+  width: calc(100% - 12px);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f5c542, #d4a017);
+  color: #3b2a00;
+  font-weight: 700;
+}
+.menu-item.menu-wallet svg {
+  color: #3b2a00;
+}
+.menu-item.menu-wallet:hover,
+.menu-item.menu-wallet:focus-visible {
+  filter: brightness(1.06);
+  background: linear-gradient(135deg, #f5c542, #d4a017);
+}

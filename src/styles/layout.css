@@ -55,11 +55,14 @@
     grid-template-columns: 1fr;
   }
 
-  .app.has-chat .sidebar {
+  .app.has-chat:not(.has-panel) .sidebar {
     display: none;
   }
 
-  .app:not(.has-chat) .chat-area {
+  /* (a panel opened from a chat, e.g. Wallet → Turn on payments, shows instead of the chat;
+     closing it goes back to the chat) */
+  .app:not(.has-chat) .chat-area,
+  .app.has-panel .chat-area {
     display: none;
   }
 

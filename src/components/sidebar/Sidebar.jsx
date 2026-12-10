@@ -184,7 +184,7 @@ export default function Sidebar() {
             { label: 'Media hub', icon: Images, onClick: () => openPanel('hub') },
             { label: 'Calls', icon: Phone, onClick: () => openPanel('calls') },
             user?.isAdmin && { label: adminPending ? `Admin (${adminPending} to review)` : 'Admin', icon: Shield, onClick: () => useUI.getState().setAdminOpen(true) },
-            { label: 'Wallet', icon: Wallet, onClick: () => openPanel('wallet') },
+            { label: 'Wallet', icon: Wallet, className: 'menu-wallet', onClick: () => openPanel('wallet') },
             { label: 'Starred messages', icon: Star, onClick: () => openPanel('starred') },
             // (With no chat or chat info open: export several chats at once.)
             !activeId && !infoOpen && { label: 'Export chats', icon: Download, onClick: () => setExporting(true) },

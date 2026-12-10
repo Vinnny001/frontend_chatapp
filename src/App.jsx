@@ -151,6 +151,8 @@ function Messenger({ token }) {
     useAuth.getState().ensureDevice().catch(() => {});
   }, []);
   const activeId = useChat((s) => s.activeId);
+  // A sidebar panel (Wallet, Settings…) opened from inside a chat: on a phone it shows over the chat.
+  const panelOpen = useUI((s) => !!s.panel);
   const infoOpen = useUI((s) => s.infoOpen);
   const lockedCall = useCall((s) => !!s.external?.locked);
   const e2eeFailed = useE2eeStatus().state === 'error';
@@ -168,7 +170,7 @@ function Messenger({ token }) {
   }
 
   return (
-    <div className={`app ${activeId ? 'has-chat' : ''} ${infoOpen && activeId ? 'has-info' : ''}`}>
+    <div className={`app ${activeId ? 'has-chat' : ''} ${infoOpen && activeId ? 'has-info' : ''} ${panelOpen ? 'has-panel' : ''}`}>
       <Sidebar />
       <main className="chat-area">{activeId ? <ChatView key={activeId} convId={activeId} /> : <EmptyChat />}</main>
       {infoOpen && activeId && <InfoPanel convId={activeId} />}
