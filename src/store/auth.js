@@ -10,6 +10,7 @@ import { clearCache } from '../lib/cache.js';
 import { clearNativeSession, setNativeSession } from '../lib/native.js';
 import { canLink, linkCode, newLinkKey } from '../lib/e2ee/link.js';
 import { useWallet } from './wallet.js';
+import { useGroupFinance } from './groupFinance.js';
 
 const initialToken = storage.get('auth.token');
 setApiToken(initialToken);
@@ -234,6 +235,7 @@ export const useAuth = create((set, get) => ({
     }
     clearNativeSession();
     useWallet.getState().reset(); // (the next person on this phone never sees this wallet)
+    useGroupFinance.getState().reset();
     setApiToken(null);
     storage.set('auth.token', null);
     storage.set('auth.user', null);

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, FileText, KeyRound, Lock, Phone, Plus, Send, Wallet as WalletIcon } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, FileText, KeyRound, Lock, Phone, Plus, Send, ShieldCheck, Wallet as WalletIcon } from 'lucide-react';
+import { VerificationForm } from '../groups/GroupForms.jsx';
+import { useGroupFinance } from '../../store/groupFinance.js';
 import SidePanel from '../sidebar/SidePanel.jsx';
 import OptInFlow from './OptInFlow.jsx';
 import LegalPage, { LEGAL_TITLES } from './LegalPage.jsx';
@@ -9,20 +11,20 @@ import { useUI } from '../../store/ui.js';
 import { useChat } from '../../store/chat.js';
 import { formatListTime } from '../../lib/format.js';
 
-const KIND = { topup: 'Top-up', send: 'Sent', withdrawal: 'Withdrawal' };
+const KIND = { topup: 'Top-up', send: 'Sent', withdrawal: 'Withdrawal', contribution: 'Group contribution', group_send: 'From a group', group_refund: 'Group refund' };
 const STATUS = { pending: 'Waiting for M-Pesa', processing: 'On its way', failed: 'Failed', review: 'Being checked' };
 
 function TxnRow({ t }) {
   const incoming = t.direction === 'in';
   const title =
-    t.kind === 'send' ? (incoming ? `From ${t.counterparty?.name || 'someone'}` : `To ${t.counterparty?.name || 'someone'}`) : t.kind === 'topup' ? `Top-up from ${t.phone || 'M-Pesa'}` : `Withdrawal to ${t.phone}`;
+    t.kind === 'send' ? (incoming ? `From ${t.counterparty?.name || 'someone'}` : `To ${t.counterparty?.name || 'someone'}`) : t.kind === 'topup' ? `Top-up from ${t.phone || 'M-Pesa'}` : t.kind === 'contribution' ? `To a group${t.phone ? ' (M-Pesa)' : ''}` : t.kind === 'group_send' ? 'Paid from a group pot' : t.kind === 'group_refund' ? t.note || 'Group refund' : `Withdrawal to ${t.phone}`;
   return (
     <button
       type="button"
       className={`txn-row ${t.status}`}
       onClick={() => {
-        if (t.conversationId) {
-          useChat.getState().openConversation(t.conversationId);
+        if (t.conversationId || t.groupId) {
+          useChat.getState().openConversation(t.conversationId || t.groupId);
           useUI.getState().closePanel();
         }
       }}
@@ -52,12 +54,13 @@ export default function WalletPanel() {
   const [view, setView] = useState('main'); // main | optin | legal:<type>
   const [dialog, setDialog] = useState(null); // topup | withdraw | pin | number
   const [error, setError] = useState('');
+  const verification = useGroupFinance((s) => s.verification);
 
   useEffect(() => {
     useWallet
       .getState()
       .load()
-      .then((w) => w.optedIn && useWallet.getState().loadTransactions())
+      .then((w) => w.optedIn && (useGroupFinance.getState().loadVerification().catch(() => {}), useWallet.getState().loadTransactions()))
       .catch((e) => setError(e.message));
   }, []);
 
@@ -98,7 +101,7 @@ export default function WalletPanel() {
   }
 
   const d = wallet.destination;
-  const numberState = !d ? 'Not set yet · tap to set' : !d.confirmed ? `${d.phone} · confirm by topping up from it` : d.holdUntil ? `${d.phone} · usable from ${new Date(d.holdUntil).toLocaleString()}` : `${d.phone} · confirmed`;
+  const numberState = !d ? 'Not set yet · tap to set' : d.holdUntil ? `${d.phone} · usable from ${new Date(d.holdUntil).toLocaleString()}` : d.phone;
   return (
     <SidePanel title="Wallet">
       <div className="wallet">
@@ -153,6 +156,14 @@ export default function WalletPanel() {
             <span>Change PIN</span>
             <ChevronRight size={18} />
           </button>
+          <button className="wallet-row" onClick={() => setDialog('verify')}>
+            <ShieldCheck size={18} />
+            <span>
+              ID verification for group roles
+              <small>{{ none: 'Only for officiating admins, treasurers and signatories', submitted: 'Under review', approved: 'Verified · tap to view or edit', rejected: 'Not approved · tap to fix', needs_info: 'More information needed' }[verification?.status || 'none']}</small>
+            </span>
+            <ChevronRight size={18} />
+          </button>
           {Object.entries(LEGAL_TITLES).map(([type, title]) => (
             <button key={type} className="wallet-row" onClick={() => setView(`legal:${type}`)}>
               <FileText size={18} />
@@ -172,6 +183,7 @@ export default function WalletPanel() {
       {dialog === 'withdraw' && <WithdrawDialog onClose={() => setDialog(null)} onTopUp={() => setDialog('topup')} onSetNumber={() => setDialog('number')} />}
       {dialog === 'pin' && <ChangePinDialog onClose={() => setDialog(null)} />}
       {dialog === 'number' && <DestinationDialog onClose={() => setDialog(null)} />}
+      {dialog === 'verify' && <VerificationForm onClose={() => setDialog(null)} />}
     </SidePanel>
   );
 }

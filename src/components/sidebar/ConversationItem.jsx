@@ -5,10 +5,12 @@ import Ticks from '../common/Ticks.jsx';
 import Menu, { useContextMenu } from '../common/Menu.jsx';
 import { formatListTime } from '../../lib/format.js';
 import { useUI } from '../../store/ui.js';
+import { useGroupFinance } from '../../store/groupFinance.js';
 import { chatAvatarUrl, conversationTitle, isSelfChat, messageStatus, peerOf, previewText, reactionPreview, useChat, isOnlineSelector } from '../../store/chat.js';
 
 function ConversationItem({ conv, me, active }) {
   const typing = useChat((s) => s.typing[conv.id]);
+  const activeItems = useGroupFinance((s) => (conv.type === 'group' ? s.active[conv.id] || 0 : 0));
   const draft = useChat((s) => s.composer[conv.id]?.draft);
   const peer = peerOf(conv, me);
   const online = useChat(isOnlineSelector(peer?.id));
@@ -96,6 +98,7 @@ function ConversationItem({ conv, me, active }) {
           <div className="conv-bottom">
             <span className="conv-preview">{preview}</span>
             <span className="conv-badges">
+              {activeItems > 0 && <span className="gm-active-tag">{activeItems} active</span>}
               {conv.me?.muted && <BellOff size={15} className="muted-icon" />}
               {conv.me?.pinned && <Pin size={15} className="muted-icon" />}
               {conv.me?.unreadMentions > 0 && unread > 0 && (

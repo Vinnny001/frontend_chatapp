@@ -23,6 +23,7 @@ import { useAuth } from '../../store/auth.js';
 import { conversationTitle, previewText, useChat } from '../../store/chat.js';
 import { useUI } from '../../store/ui.js';
 import { useAdmin } from '../../store/admin.js';
+import { useGroupFinance } from '../../store/groupFinance.js';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -84,6 +85,10 @@ export default function Sidebar() {
   // Admins: open reports and support requests waiting for an answer (a dot on the menu).
   const isAdmin = !!user?.isAdmin;
   useEffect(() => useAdmin.getState().setEnabled(isAdmin), [isAdmin]);
+  // "3 active" tags on groups with harambees, chamas or bills running.
+  useEffect(() => {
+    useGroupFinance.getState().loadActive().catch(() => {});
+  }, []);
   const adminPending = useAdmin((s) => s.pending.reports + s.pending.support);
 
   return (

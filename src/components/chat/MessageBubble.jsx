@@ -63,6 +63,7 @@ import { ViewOnceBody } from './ViewOnce.jsx';
 import { useCall } from '../../store/call.js';
 import { useGroupCall } from '../../store/groupCall.js';
 import { toast, useUI } from '../../store/ui.js';
+import { GroupFinanceCard } from '../groups/GroupMoney.jsx';
 
 const EDIT_WINDOW_MS = 24 * 3600 * 1000;
 const DELETE_WINDOW_MS = 48 * 3600 * 1000;
@@ -764,6 +765,7 @@ function MessageBubble({ msg, conv, me, grouped, flash }) {
     );
   }
   if (isCallMessage(msg)) return <CallBubble msg={msg} conv={conv} me={me} />;
+  if (msg.type === 'payment' && msg.payment?.kind === 'group' && !msg.deletedForEveryone) return <GroupFinanceCard msg={msg} conversationId={conv.id} />;
   if (msg.type === 'payment' && msg.payment && !msg.deletedForEveryone) return <PaymentBubble msg={msg} me={me} />;
 
   const mine = msg.sender === me;

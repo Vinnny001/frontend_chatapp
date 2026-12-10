@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AdminSupport from "./AdminSupport.jsx";
 import AdminMoney from "./AdminMoney.jsx";
+import AdminGroups from "./AdminGroups.jsx";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft,
@@ -1476,6 +1477,7 @@ export default function AdminPanel() {
             ["users", "Users"],
             ["support", "Support", pending.support],
             ["money", "Money"],
+            ["groups", "Groups"],
             ["activity", "Activity"],
           ].map(([id, label, count]) => (
             <button
@@ -1512,6 +1514,7 @@ export default function AdminPanel() {
           <AdminSupport onCount={() => useAdmin.getState().refresh()} />
         )}
         {tab === "money" && <AdminMoney openUser={setUserId} />}
+        {tab === "groups" && <AdminGroups openUser={setUserId} />}
         {tab === "activity" && <Activity openUser={setUserId} />}
       </main>
       {userId && (

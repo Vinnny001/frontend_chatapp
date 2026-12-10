@@ -109,7 +109,7 @@ export function TopUpDialog({ onClose }) {
             <input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </label>
           <p className="hint">
-            <Smartphone size={14} /> You’ll get an M-Pesa prompt on that phone. Topping up from your own number also confirms it for withdrawals.
+            <Smartphone size={14} /> You’ll get an M-Pesa prompt on that phone.
           </p>
           {error && <p className="form-error">{error}</p>}
           <button className="btn btn-primary" disabled={busy || amt < topupMin || amt > topupMax} onClick={submit}>
@@ -293,7 +293,6 @@ export function WithdrawDialog({ onClose, onTopUp, onSetNumber }) {
 
   let blocker = null;
   if (!d) blocker = { text: 'Add the M-Pesa number withdrawals go to (in your own name).', action: 'Add my number', run: onSetNumber };
-  else if (!d.confirmed) blocker = { text: `Confirm ${d.phone} first: top up once from that number (any amount from ${formatKes(wallet.limits.topupMin)}). That proves it’s yours.`, action: 'Top up from it', run: onTopUp };
   else if (d.holdUntil) blocker = { text: `Your new number can receive withdrawals from ${new Date(d.holdUntil).toLocaleString()}. (A changed number waits 24 hours, to protect you.)` };
 
   return (

@@ -8,6 +8,8 @@ import EmptyChat from './EmptyChat.jsx';
 import { useChat } from '../../store/chat.js';
 import { useUI } from '../../store/ui.js';
 import { useAuth } from '../../store/auth.js';
+import { useGroupFinance } from '../../store/groupFinance.js';
+import { GroupMoneyBar, GroupMoneySheet } from '../groups/GroupMoney.jsx';
 
 export default function ChatView({ convId }) {
   const conv = useChat((s) => s.conversations[convId]);
@@ -16,6 +18,7 @@ export default function ChatView({ convId }) {
   const [dropFiles, setDropFiles] = useState(null);
   const [dragging, setDragging] = useState(false);
   const selecting = useChat((s) => s.selection?.convId === convId);
+  const sheetOpen = useGroupFinance((s) => s.sheet?.conversationId === convId);
 
   if (!conv) return <EmptyChat />;
 
@@ -38,9 +41,11 @@ export default function ChatView({ convId }) {
       {selecting ? <SelectionBar conv={conv} /> : <ChatHeader conv={conv} />}
       {/* A new set of pins starts again from the newest. */}
       <PinnedBar key={`${conv.id}:${(conv.pinned || []).map((p) => p.messageId).join()}`} conv={conv} me={me} />
+      {conv.type === 'group' && <GroupMoneyBar key={conv.id} conv={conv} />}
       <MessageList conv={conv} />
       <Composer conv={conv} droppedFiles={dropFiles} onDroppedHandled={() => setDropFiles(null)} />
       {dragging && <div className="drop-overlay">Drop files to send</div>}
+      {sheetOpen && <GroupMoneySheet conversationId={conv.id} onClose={() => useGroupFinance.getState().closeSheet()} />}
     </div>
   );
 }

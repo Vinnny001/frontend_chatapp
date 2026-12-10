@@ -21,6 +21,7 @@ import { useStatus } from '../store/status.js';
 import { supportUpdated } from './supportEvents.js';
 import { adminUpdated } from '../store/admin.js';
 import { useWallet } from '../store/wallet.js';
+import { useGroupFinance } from '../store/groupFinance.js';
 import { tokenDeviceId } from './device.js';
 import { receiveShare } from '../components/chat/ShareTargetDialog.jsx';
 
@@ -183,6 +184,9 @@ export function useRealtime(session) {
     socket.on('admin:update', (p) => adminUpdated(p));
     // My wallet changed (a top-up arrived, money received, a withdrawal paid or failed).
     socket.on('wallet:update', (p) => useWallet.getState().onUpdate(p));
+    // Group payments changed (a vote, an item, a contribution, a withdrawal, a dispute…).
+    socket.on('group-finance:update', (p) => useGroupFinance.getState().onUpdate(p));
+    socket.on('verification:update', () => useGroupFinance.getState().loadVerification().catch(() => {}));
     socket.on('message:removed', (p) => useChat.getState().onMessageRemoved(p));
     socket.on('receipt', (r) => useChat.getState().onReceipt(r));
     socket.on('typing', (t) => useChat.getState().onTyping(t));

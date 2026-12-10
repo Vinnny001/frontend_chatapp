@@ -10,7 +10,7 @@ const CONSENTS = [
   ['tos', 'I accept the', 'tos'],
   ['agreement', 'I accept the', 'agreement'],
   ['privacy', 'I have read the', 'privacy', ', including that payment records are not end-to-end encrypted'],
-  ['identity_check', 'I agree to have my identity checked (name, ID number, date of birth)'],
+  ['identity_check', 'I agree to have my identity checked (name and date of birth)'],
   ['data_processing', 'I agree to my data being processed to make payments'],
 ];
 
@@ -33,7 +33,7 @@ export default function OptInFlow({ wallet, onCancel, onDone }) {
   const [step, setStep] = useState('about');
   const [legal, setLegal] = useState(null); // the page open over the flow
   const [consents, setConsents] = useState({});
-  const [form, setForm] = useState({ fullName: '', idType: 'national_id', idNumber: '', dateOfBirth: '', destination: 'own', pin: '', pinConfirm: '' });
+  const [form, setForm] = useState({ fullName: '', dateOfBirth: '', destination: 'own', pin: '', pinConfirm: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const optIn = useWallet((s) => s.optIn);
@@ -49,9 +49,6 @@ export default function OptInFlow({ wallet, onCancel, onDone }) {
   function nextFromIdentity() {
     const name = form.fullName.trim();
     if (name.split(/\s+/).length < 2) return setError('Enter your full name as on your ID (at least two names)');
-    if (form.idType === 'national_id' ? !/^\d{7,9}$/.test(form.idNumber) : !/^[A-Za-z0-9]{6,12}$/.test(form.idNumber)) {
-      return setError(form.idType === 'national_id' ? 'A Kenyan ID number has 7 to 9 digits' : 'A passport number has 6 to 12 letters or digits');
-    }
     const dob = new Date(form.dateOfBirth);
     const adult = new Date(dob);
     adult.setFullYear(adult.getFullYear() + 18);
@@ -160,37 +157,18 @@ export default function OptInFlow({ wallet, onCancel, onDone }) {
 
       {step === 'identity' && (
         <section className="optin-step">
-          <h3>Your identity</h3>
-          <p className="hint">As on your ID. The name must match your M-Pesa registered name.</p>
+          <h3>About you</h3>
+          <p className="hint">Your name as on your ID. It must match your M-Pesa registered name.</p>
           <label className="admin-field">
             <span>Full name (as on ID)</span>
             <input value={form.fullName} maxLength={80} onChange={(e) => set('fullName')(e.target.value)} autoComplete="name" />
-          </label>
-          <div className="segmented optin-idtype">
-            {[
-              ['national_id', 'National ID'],
-              ['passport', 'Passport'],
-            ].map(([v, l]) => (
-              <button key={v} type="button" className={form.idType === v ? 'active' : ''} onClick={() => set('idType')(v)}>
-                {l}
-              </button>
-            ))}
-          </div>
-          <label className="admin-field">
-            <span>{form.idType === 'national_id' ? 'ID number' : 'Passport number'}</span>
-            <input
-              value={form.idNumber}
-              inputMode={form.idType === 'national_id' ? 'numeric' : 'text'}
-              maxLength={12}
-              onChange={(e) => set('idNumber')(form.idType === 'national_id' ? e.target.value.replace(/\D/g, '') : e.target.value.replace(/[^A-Za-z0-9]/g, ''))}
-            />
           </label>
           <label className="admin-field">
             <span>Date of birth</span>
             <input type="date" value={form.dateOfBirth} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set('dateOfBirth')(e.target.value)} />
           </label>
           <p className="hint">
-            <ShieldCheck size={14} /> Your ID number is stored only in a protected form, never shown to other people.
+            <ShieldCheck size={14} /> No ID number needed. Only group money roles (officiating admin, treasurer, signatory) ask for ID verification.
           </p>
           {error && <p className="form-error">{error}</p>}
           <button className="btn btn-primary" onClick={nextFromIdentity}>
@@ -204,7 +182,7 @@ export default function OptInFlow({ wallet, onCancel, onDone }) {
           <h3>Where withdrawals go</h3>
           <p className="hint">Withdrawals go only to an M-Pesa number in your own name.</p>
           {[
-            ['own', `My number: ${wallet.phone}`, 'Confirmed the first time you top up from it.'],
+            ['own', `My number: ${wallet.phone}`, 'Withdrawals go straight to this number.'],
             ['later', 'Set later', 'You’ll be asked before your first withdrawal.'],
           ].map(([v, title, sub]) => (
             <label key={v} className={`admin-option ${form.destination === v ? 'active' : ''}`}>

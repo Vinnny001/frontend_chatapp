@@ -14,6 +14,7 @@ import { canSendIn, conversationTitle, useChat } from '../../store/chat.js';
 import { copyPicked, skippedText } from '../../lib/pickedFiles.js';
 import { toast, useUI } from '../../store/ui.js';
 import { SendMoneyDialog } from '../wallet/MoneyDialogs.jsx';
+import { useGroupFinance } from '../../store/groupFinance.js';
 
 const TYPING_THROTTLE_MS = 2500;
 const TYPING_IDLE_MS = 4000;
@@ -363,6 +364,11 @@ export default function Composer({ conv, droppedFiles, onDroppedHandled }) {
                 }}
               >
                 <Paperclip size={21} />
+              </button>
+            )}
+            {!editing && !text && conv.type === 'group' && (
+              <button className="kes-btn" aria-label="Group payments" title="Group payments: harambee, chama, bill split" onClick={() => useGroupFinance.getState().openSheet(conv.id)}>
+                KES
               </button>
             )}
             {!editing && !text && payPeer && (
