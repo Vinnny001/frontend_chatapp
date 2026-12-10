@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { ArrowLeft, CheckCircle2, LockOpen, ShieldCheck, Wallet as WalletIcon } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Fingerprint, LockOpen, ShieldCheck, Wallet as WalletIcon } from 'lucide-react';
+import { biometricStatus, enableBiometric } from '../../lib/biometric.js';
+import { useAuth } from '../../store/auth.js';
 import { formatKes, useWallet } from '../../store/wallet.js';
 import { toast } from '../../store/ui.js';
 import LegalPage, { LEGAL_TITLES } from './LegalPage.jsx';
 import PinInput from './PinInput.jsx';
 
-const STEPS = ['about', 'consent', 'identity', 'destination', 'pin', 'done'];
+const STEPS = ['about', 'consent', 'identity', 'destination', 'pin', 'fingerprint', 'done'];
 const CONSENTS = [
   ['tos', 'I accept the', 'tos'],
   ['agreement', 'I accept the', 'agreement'],
@@ -37,6 +39,7 @@ export default function OptInFlow({ wallet, onCancel, onDone }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const optIn = useWallet((s) => s.optIn);
+  const userId = useAuth((s) => s.user?.id);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   const idx = STEPS.indexOf(step);
   const go = (s) => {
@@ -65,7 +68,9 @@ export default function OptInFlow({ wallet, onCancel, onDone }) {
     setError('');
     try {
       await optIn({ ...form, fullName: form.fullName.trim(), consents, versions: { tos: '1.0', agreement: '1.0', privacy: '1.0' } });
-      go('done');
+      // BIO-01: offer fingerprint only if this phone has a sensor with a fingerprint on it.
+      const bio = await biometricStatus();
+      go(bio.available ? 'fingerprint' : 'done');
     } catch (e) {
       setError(e.message);
     } finally {
@@ -75,7 +80,7 @@ export default function OptInFlow({ wallet, onCancel, onDone }) {
 
   return (
     <div className="optin">
-      {step !== 'done' && (
+      {step !== 'done' && step !== 'fingerprint' && (
         <div className="optin-top">
           <button className="icon-btn" onClick={() => (idx === 0 ? onCancel() : go(STEPS[idx - 1]))} aria-label="Back">
             <ArrowLeft size={20} />
@@ -208,6 +213,37 @@ export default function OptInFlow({ wallet, onCancel, onDone }) {
           {error && <p className="form-error">{error}</p>}
           <button className="btn btn-primary" onClick={finish} disabled={busy || form.pin.length !== 6 || form.pinConfirm.length !== 6}>
             {busy ? 'Turning on…' : 'Turn on payments'}
+          </button>
+        </section>
+      )}
+
+      {step === 'fingerprint' && (
+        <section className="optin-step center">
+          <Fingerprint size={48} className="optin-icon" />
+          <h3>Use your fingerprint?</h3>
+          <p className="hint">Confirm payments with your fingerprint instead of typing your PIN. Your PIN always still works. Your fingerprint never leaves this phone.</p>
+          {error && <p className="form-error">{error}</p>}
+          <button
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setError('');
+              try {
+                await enableBiometric(userId, form.pin);
+                await useWallet.getState().load();
+                go('done');
+              } catch (e) {
+                if (e.code !== 'cancelled') setError(e.message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? 'Turning on…' : 'Turn on fingerprint'}
+          </button>
+          <button className="btn btn-ghost" disabled={busy} onClick={() => go('done')}>
+            Not now
           </button>
         </section>
       )}

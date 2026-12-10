@@ -490,7 +490,10 @@ h3 {
   overflow-y: auto;
   z-index: 90;
   display: grid;
-  place-items: center;
+  /* (one column that may shrink below its content: a wide input can't push the dialog off-screen) */
+  grid-template-columns: minmax(0, 460px);
+  justify-content: center;
+  align-content: center;
   padding: 16px;
   background: rgba(11, 20, 26, 0.55);
   animation: fade 0.15s;
@@ -499,7 +502,9 @@ h3 {
 .modal {
   display: flex;
   flex-direction: column;
-  width: min(460px, 100%);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   max-height: min(680px, 90vh); /* (older Android WebViews don't know dvh) */
   max-height: min(680px, 90dvh);
   min-height: 0;
@@ -520,7 +525,15 @@ h3 {
   font-size: 18px;
 }
 
+.modal-body input,
+.modal-body select,
+.modal-body textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .modal-body {
+  min-width: 0;
   /* (min-height 0: lets the body shrink and scroll instead of being cut off on short screens) */
   min-height: 0;
   flex: 1 1 auto;

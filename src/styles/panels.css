@@ -3418,8 +3418,8 @@ button.composer-locked.blocked {
 .admin-report-detail > .btn {
   justify-self: start;
 }
-.modal.admin-user-modal {
-  width: min(720px, calc(100vw - 32px));
+.modal-backdrop:has(.admin-user-modal) {
+  grid-template-columns: minmax(0, 720px);
 }
 .admin-user {
   display: grid;
@@ -3842,4 +3842,66 @@ body:has(.admin-page) .modal-backdrop {
 .admin-ok svg,
 .admin-todo strong svg {
   vertical-align: -3px;
+}
+/* hide amounts (eye on the wallet card) */
+.wallet-card-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wallet-eye {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: -8px -8px -8px 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  cursor: pointer;
+}
+.money-hidden {
+  filter: blur(7px);
+  user-select: none;
+  pointer-events: none;
+}
+.wallet-switch {
+  flex: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--panel-3);
+  transition: background 0.15s;
+}
+.wallet-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.15s;
+}
+.wallet-switch.on {
+  background: var(--accent);
+}
+.wallet-switch.on::after {
+  transform: translateX(16px);
+}
+.wallet-row:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.pin-fingerprint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  width: 100%;
 }

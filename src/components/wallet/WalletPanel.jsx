@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, FileText, KeyRound, Lock, Phone, Plus, Send, ShieldCheck, Wallet as WalletIcon } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Eye, EyeOff, FileText, Fingerprint, KeyRound, Lock, Phone, Plus, Send, ShieldCheck, Wallet as WalletIcon } from 'lucide-react';
 import { VerificationForm } from '../groups/GroupForms.jsx';
 import { useGroupFinance } from '../../store/groupFinance.js';
 import SidePanel from '../sidebar/SidePanel.jsx';
 import OptInFlow from './OptInFlow.jsx';
 import LegalPage, { LEGAL_TITLES } from './LegalPage.jsx';
-import { ChangePinDialog, DestinationDialog, TopUpDialog, WithdrawDialog } from './MoneyDialogs.jsx';
+import { ChangePinDialog, DestinationDialog, FingerprintDialog, TopUpDialog, WithdrawDialog } from './MoneyDialogs.jsx';
+import { biometricStatus, disableBiometric, localKeyId } from '../../lib/biometric.js';
+import { useAuth } from '../../store/auth.js';
+import { toast } from '../../store/ui.js';
 import { formatKes, useWallet } from '../../store/wallet.js';
 import { useUI } from '../../store/ui.js';
 import { useChat } from '../../store/chat.js';
@@ -14,7 +17,7 @@ import { formatListTime } from '../../lib/format.js';
 const KIND = { topup: 'Top-up', send: 'Sent', withdrawal: 'Withdrawal', contribution: 'Group contribution', group_send: 'From a group', group_refund: 'Group refund' };
 const STATUS = { pending: 'Waiting for M-Pesa', processing: 'On its way', failed: 'Failed', review: 'Being checked' };
 
-function TxnRow({ t }) {
+function TxnRow({ t, hide }) {
   const incoming = t.direction === 'in';
   const title =
     t.kind === 'send' ? (incoming ? `From ${t.counterparty?.name || 'someone'}` : `To ${t.counterparty?.name || 'someone'}`) : t.kind === 'topup' ? `Top-up from ${t.phone || 'M-Pesa'}` : t.kind === 'contribution' ? `To a group${t.phone ? ' (M-Pesa)' : ''}` : t.kind === 'group_send' ? 'Paid from a group pot' : t.kind === 'group_refund' ? t.note || 'Group refund' : `Withdrawal to ${t.phone}`;
@@ -40,7 +43,7 @@ function TxnRow({ t }) {
           {t.status === 'failed' && t.resultDesc ? `: ${t.resultDesc}` : ''}
         </small>
       </span>
-      <span className={`txn-amount ${incoming ? 'in' : ''} ${t.status === 'failed' ? 'failed' : ''}`}>
+      <span className={`txn-amount ${incoming ? 'in' : ''} ${t.status === 'failed' ? 'failed' : ''} ${hide ? 'money-hidden' : ''}`} aria-label={hide ? 'Amount hidden' : undefined}>
         {incoming ? '+' : '−'}
         {formatKes(t.total ?? t.amount)}
       </span>
@@ -50,11 +53,16 @@ function TxnRow({ t }) {
 
 /** Menu → Wallet: turn on payments, the balance, top up / withdraw, history and settings. */
 export default function WalletPanel() {
-  const { wallet, transactions, hasMore } = useWallet();
+  const { wallet, transactions, hasMore, hideAmounts } = useWallet();
   const [view, setView] = useState('main'); // main | optin | legal:<type>
   const [dialog, setDialog] = useState(null); // topup | withdraw | pin | number
   const [error, setError] = useState('');
   const verification = useGroupFinance((s) => s.verification);
+  const userId = useAuth((s) => s.user?.id);
+  const [bio, setBio] = useState(null); // { available, reason }
+  useEffect(() => {
+    biometricStatus().then(setBio);
+  }, []);
 
   useEffect(() => {
     useWallet
@@ -106,8 +114,15 @@ export default function WalletPanel() {
     <SidePanel title="Wallet">
       <div className="wallet">
         <section className="wallet-card">
-          <span className="wallet-card-label">Balance</span>
-          <strong className="wallet-balance">{formatKes(wallet.balance)}</strong>
+          <span className="wallet-card-label">
+            Balance
+            <button className="wallet-eye" onClick={() => useWallet.getState().toggleHideAmounts()} aria-label={hideAmounts ? 'Show amounts' : 'Hide amounts'} title={hideAmounts ? 'Show amounts' : 'Hide amounts'}>
+              {hideAmounts ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </span>
+          <strong className={`wallet-balance ${hideAmounts ? 'money-hidden' : ''}`} aria-label={hideAmounts ? 'Balance hidden' : undefined}>
+            {formatKes(wallet.balance)}
+          </strong>
           <span className="wallet-card-name">{wallet.fullName}</span>
           <div className="wallet-actions">
             <button className="wallet-action" onClick={() => setDialog('topup')}>
@@ -132,7 +147,7 @@ export default function WalletPanel() {
           {transactions === null && <p className="panel-empty">Loading…</p>}
           {transactions?.length === 0 && <p className="panel-empty">No transactions yet. Top up to get started.</p>}
           {transactions?.map((t) => (
-            <TxnRow key={t.id} t={t} />
+            <TxnRow key={t.id} t={t} hide={hideAmounts} />
           ))}
           {hasMore && (
             <button className="btn btn-ghost" onClick={() => useWallet.getState().loadTransactions({ more: true })}>
@@ -151,6 +166,29 @@ export default function WalletPanel() {
             </span>
             <ChevronRight size={18} />
           </button>
+          {(() => {
+            const on = !!localKeyId(userId, wallet);
+            const state = !bio ? '…' : !bio.available ? (bio.reason === 'none_enrolled' ? 'Add a fingerprint in your phone’s settings first' : 'Not available on this device') : on ? 'On · tap to turn off' : 'Off · tap to turn on';
+            return (
+              <button
+                className="wallet-row"
+                disabled={!bio?.available && !on}
+                onClick={async () => {
+                  if (!on) return setDialog('fingerprint');
+                  await disableBiometric(userId);
+                  await useWallet.getState().load();
+                  toast('Fingerprint is off');
+                }}
+              >
+                <Fingerprint size={18} />
+                <span>
+                  Fingerprint
+                  <small>{state}</small>
+                </span>
+                <span className={`wallet-switch ${on ? 'on' : ''}`} aria-hidden="true" />
+              </button>
+            );
+          })()}
           <button className="wallet-row" onClick={() => setDialog('pin')}>
             <KeyRound size={18} />
             <span>Change PIN</span>
@@ -184,6 +222,7 @@ export default function WalletPanel() {
       {dialog === 'pin' && <ChangePinDialog onClose={() => setDialog(null)} />}
       {dialog === 'number' && <DestinationDialog onClose={() => setDialog(null)} />}
       {dialog === 'verify' && <VerificationForm onClose={() => setDialog(null)} />}
+      {dialog === 'fingerprint' && <FingerprintDialog userId={userId} onClose={() => setDialog(null)} />}
     </SidePanel>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Loader2, Smartphone, UserRound, XCircle } from 'lucide-react';
 import Modal from '../common/Modal.jsx';
 import PinInput from './PinInput.jsx';
+import { enableBiometric as enableBiometricOnPhone } from '../../lib/biometric.js';
 import { formatKes, useWallet, withdrawalFee } from '../../store/wallet.js';
 import { toast, useUI } from '../../store/ui.js';
 import { useChat } from '../../store/chat.js';
@@ -194,11 +195,11 @@ export function SendMoneyDialog({ peer, conversationId, onClose }) {
     );
   }
 
-  async function send() {
+  async function send(proof) {
     setError('');
     setBusy(true);
     try {
-      await useWallet.getState().send(peer.id, amt, note.trim(), pin, key.current);
+      await useWallet.getState().send(peer.id, amt, note.trim(), proof || pin, key.current);
       toast(`Sent ${formatKes(amt)} to ${recipient.name}`);
       useWallet.getState().refresh();
       onClose();
@@ -244,13 +245,13 @@ export function SendMoneyDialog({ peer, conversationId, onClose }) {
             {note.trim() && <span className="money-note">“{note.trim()}”</span>}
           </div>
           <p className="hint">Check the name. Payments are final once sent.</p>
-          <PinInput value={pin} onChange={setPin} autoFocus onEnter={send} />
+          <PinInput value={pin} onChange={setPin} autoFocus onEnter={() => send()} autoPrompt onFingerprint={send} fingerprintTitle={`Send ${formatKes(amt)}`} />
           {error && <p className="form-error">{error}</p>}
           <div className="admin-actions">
             <button className="btn btn-ghost" onClick={() => setStep('amount')} disabled={busy}>
               Back
             </button>
-            <button className="btn btn-primary" onClick={send} disabled={busy || pin.length !== 6}>
+            <button className="btn btn-primary" onClick={() => send()} disabled={busy || pin.length !== 6}>
               {busy ? 'Sending…' : `Send ${formatKes(amt)}`}
             </button>
           </div>
@@ -275,11 +276,11 @@ export function WithdrawDialog({ onClose, onTopUp, onSetNumber }) {
   const fee = withdrawalFee(amt, wallet.fees);
   const d = wallet.destination;
 
-  async function submit() {
+  async function submit(proof) {
     setError('');
     setBusy(true);
     try {
-      const r = await useWallet.getState().withdraw(amt, pin, key.current);
+      const r = await useWallet.getState().withdraw(amt, proof || pin, key.current);
       setTxnId(r.txn.id);
       useWallet.getState().refresh();
     } catch (e) {
@@ -348,12 +349,12 @@ export function WithdrawDialog({ onClose, onTopUp, onSetNumber }) {
             Free below {formatKes(wallet.fees.freeBelow)}; from {formatKes(wallet.fees.freeBelow)}, {(wallet.fees.rate * 100).toLocaleString()}% (at least {formatKes(wallet.fees.min)}).
           </p>
           {amt + fee > wallet.balance && amt > 0 && <p className="form-error">Not enough money: {formatKes(amt + fee)} needed.</p>}
-          <PinInput value={pin} onChange={setPin} onEnter={submit} />
+          <PinInput value={pin} onChange={setPin} onEnter={() => submit()} onFingerprint={amt >= wallet.limits.withdrawMin && amt <= wallet.limits.withdrawMax && amt + fee <= wallet.balance ? submit : undefined} fingerprintTitle={`Withdraw ${formatKes(amt)}`} />
           {error && <p className="form-error">{error}</p>}
           <button
             className="btn btn-primary"
             disabled={busy || amt < wallet.limits.withdrawMin || amt > wallet.limits.withdrawMax || amt + fee > wallet.balance || pin.length !== 6}
-            onClick={submit}
+            onClick={() => submit()}
           >
             {busy ? 'Withdrawing…' : amt ? `Withdraw ${formatKes(amt)}` : 'Withdraw'}
           </button>
@@ -439,6 +440,43 @@ export function DestinationDialog({ onClose }) {
       </label>
       <PinInput value={pin} onChange={setPin} onEnter={save} />
       {error && <p className="form-error">{error}</p>}
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------- fingerprint (BIO-*)
+
+/** Turns fingerprint confirmation on for this phone. The PIN is always needed for this (BIO-06). */
+export function FingerprintDialog({ userId, onClose }) {
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function enable() {
+    setError('');
+    setBusy(true);
+    try {
+      await enableBiometricOnPhone(userId, pin);
+      await useWallet.getState().load();
+      toast('Fingerprint is on');
+      onClose();
+    } catch (e) {
+      setError(e.message);
+      setPin('');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal title="Turn on fingerprint" onClose={onClose}>
+      <div className="money-form">
+        <p className="hint">Confirm payments, approvals and terminations with your fingerprint instead of typing your PIN. Your PIN always still works, and is still needed to change your PIN or withdrawal number.</p>
+        <p className="hint">Your fingerprint never leaves this phone. ChatApp only learns that it matched.</p>
+        <PinInput value={pin} onChange={setPin} autoFocus onEnter={enable} />
+        {error && <p className="form-error">{error}</p>}
+        <button className="btn btn-primary" disabled={busy || pin.length !== 6} onClick={enable}>
+          {busy ? 'Turning on…' : 'Turn on'}
+        </button>
+      </div>
     </Modal>
   );
 }

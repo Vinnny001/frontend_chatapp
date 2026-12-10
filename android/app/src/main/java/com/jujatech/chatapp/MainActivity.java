@@ -41,6 +41,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DeviceFilesPlugin.class);
         registerPlugin(NativeSessionPlugin.class);
         registerPlugin(GoogleDrivePlugin.class);
+        registerPlugin(BiometricPlugin.class);
         super.onCreate(savedInstanceState);
         // Picked photos/files are copied into the app first, so they can always be read.
         bridge.getWebView().setWebChromeClient(new PickerChromeClient(bridge));

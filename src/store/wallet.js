@@ -14,7 +14,28 @@ function money(path, body, key) {
   return api(path, { method: 'POST', body, headers: { 'Idempotency-Key': key } });
 }
 
+// Hide amounts (balance and activity): kept on this phone until the person changes it, even
+// after the app closes or they sign out (cleared only with the app's data, e.g. uninstalling).
+const HIDE_KEY = 'chatapp.wallet.hideAmounts';
+const savedHide = () => {
+  try {
+    return localStorage.getItem(HIDE_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
 export const useWallet = create((set, get) => ({
+  hideAmounts: savedHide(),
+  toggleHideAmounts() {
+    const next = !get().hideAmounts;
+    try {
+      localStorage.setItem(HIDE_KEY, next ? '1' : '0');
+    } catch {
+      /* private mode: just for now */
+    }
+    set({ hideAmounts: next });
+  },
   wallet: null, // { optedIn, balance, destination, fees, limits, … }
   loading: false,
   transactions: null,

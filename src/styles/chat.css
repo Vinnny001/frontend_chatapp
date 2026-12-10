@@ -3187,8 +3187,8 @@ button.ring-disc:active {
   border-radius: var(--radius);
   background: var(--panel-2);
 }
-.ag-wide.modal {
-  width: min(860px, 96vw);
+.modal-backdrop:has(.ag-wide) {
+  grid-template-columns: minmax(0, 860px);
 }
 /* ⋮ menu: the Wallet stands out in gold */
 .menu-item.menu-wallet {

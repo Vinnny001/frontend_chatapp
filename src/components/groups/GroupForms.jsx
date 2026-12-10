@@ -581,8 +581,8 @@ export function ContributeDialog({ finance, item, onClose }) {
     );
   }
 
-  async function pay() {
-    const r = await run(() => gf().contribute(item.id, { amount: amt, source, phone, visibility, pin }, key.current));
+  async function pay(proof) {
+    const r = await run(() => gf().contribute(item.id, { amount: amt, source, phone, visibility, pin: proof || pin }, key.current));
     if (!r) {
       setPin('');
       return;
@@ -651,10 +651,10 @@ export function ContributeDialog({ finance, item, onClose }) {
               {visibility !== 'public' && <p className="hint">Members see “Someone has contributed”. ChatApp still keeps your identity on record, as the law requires.</p>}
             </>
           )}
-          {source === 'wallet' && <PinInput value={pin} onChange={setPin} onEnter={pay} />}
+          {source === 'wallet' && <PinInput value={pin} onChange={setPin} onEnter={() => pay()} onFingerprint={amt > 0 ? pay : undefined} fingerprintTitle={`Pay ${formatKes(amt)} to ${item.title}`} />}
           {source === 'wallet' && wallet && amt > wallet.balance && <p className="form-error">That’s more than your wallet balance. Top up, or pay with M-Pesa.</p>}
           {error && <p className="form-error">{error}</p>}
-          <button className="btn btn-primary" disabled={busy || !amt || (source === 'wallet' && pin.length !== 6)} onClick={pay}>
+          <button className="btn btn-primary" disabled={busy || !amt || (source === 'wallet' && pin.length !== 6)} onClick={() => pay()}>
             {busy ? 'Paying…' : source === 'mpesa' ? `Send M-Pesa prompt for ${formatKes(amt)}` : `Pay ${formatKes(amt)}`}
           </button>
         </div>
@@ -696,7 +696,7 @@ export function TerminateDialog({ finance, item, onClose }) {
         <Field label={reason === 'other' ? 'Explanation (at least 10 characters)' : 'Explanation (optional)'}>
           <textarea rows={2} maxLength={300} value={explanation} onChange={(e) => setExplanation(e.target.value)} />
         </Field>
-        <PinInput value={pin} onChange={setPin} />
+        <PinInput value={pin} onChange={setPin} onFingerprint={reason && (reason !== 'other' || explanation.trim().length >= 10) ? (proof) => run(() => gf().terminate(item.id, { reason, explanation, pin: proof })) : undefined} fingerprintTitle={`Terminate ${item.title}`} />
         {error && <p className="form-error">{error}</p>}
         <button className="btn btn-danger" disabled={busy || !reason || pin.length !== 6 || (reason === 'other' && explanation.trim().length < 10)} onClick={() => run(() => gf().terminate(item.id, { reason, explanation, pin }))}>
           {busy ? 'Terminating…' : 'Terminate'}
@@ -820,7 +820,7 @@ export function DecideDialog({ withdrawal: w, decision, onClose }) {
           <span className="money-note">“{w.reason}”</span>
           <span className="hint">Requested by {w.requestedBy.name}</span>
         </div>
-        <PinInput value={pin} onChange={setPin} autoFocus onEnter={() => run(() => gf().decideWithdrawal(w.id, decision, pin))} />
+        <PinInput value={pin} onChange={setPin} autoFocus autoPrompt onEnter={() => run(() => gf().decideWithdrawal(w.id, decision, pin))} onFingerprint={(proof) => run(() => gf().decideWithdrawal(w.id, decision, proof))} fingerprintTitle={decision === 'approve' ? `Approve ${formatKes(w.amount)}` : 'Reject withdrawal'} />
         {error && <p className="form-error">{error}</p>}
         <button className={`btn ${decision === 'approve' ? 'btn-primary' : 'btn-danger'}`} disabled={busy || pin.length !== 6} onClick={() => run(() => gf().decideWithdrawal(w.id, decision, pin))}>
           {busy ? '…' : decision === 'approve' ? 'Approve' : 'Reject'}
