@@ -100,6 +100,7 @@ export const useWallet = create((set, get) => ({
 /** The fee for withdrawing `amount` (same rule as the server, which decides). */
 export function withdrawalFee(amount, fees) {
   if (!fees || !amount) return 0;
-  if (amount < fees.freeBelow) return 0;
-  return Math.max(fees.min, Math.ceil(amount * fees.rate));
+  if (fees.mode === 'percent') return amount < fees.freeBelow ? 0 : Math.max(fees.min, Math.ceil(amount * fees.rate));
+  if (!fees.table?.length) return 0;
+  return (fees.table.find((b) => amount <= b.upTo) || fees.table[fees.table.length - 1]).fee;
 }

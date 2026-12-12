@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { ArrowLeft, CheckCircle2, Fingerprint, LockOpen, ShieldCheck, Wallet as WalletIcon } from 'lucide-react';
 import { biometricStatus, enableBiometric } from '../../lib/biometric.js';
 import { useAuth } from '../../store/auth.js';
-import { formatKes, useWallet } from '../../store/wallet.js';
+import { formatKes, useWallet, withdrawalFee } from '../../store/wallet.js';
 import { toast } from '../../store/ui.js';
 import LegalPage, { LEGAL_TITLES } from './LegalPage.jsx';
 import PinInput from './PinInput.jsx';
+import { FeeTable } from './MoneyDialogs.jsx';
 
 const STEPS = ['about', 'consent', 'identity', 'destination', 'pin', 'fingerprint', 'done'];
 const CONSENTS = [
@@ -102,8 +103,8 @@ export default function OptInFlow({ wallet, onCancel, onDone }) {
               Top up with M-Pesa and <strong>send money to anyone on ChatApp for free</strong>, right in your chat.
             </li>
             <li>
-              Withdraw to your own M-Pesa number. Withdrawals below {formatKes(wallet.fees.freeBelow)} are free; from {formatKes(wallet.fees.freeBelow)} the fee is{' '}
-              {(wallet.fees.rate * 100).toLocaleString()}% (at least {formatKes(wallet.fees.min)}), always shown before you confirm.
+              Withdraw to your own M-Pesa number. Withdrawals below {formatKes(wallet.fees.freeBelow)} are free; above that a small fee ({formatKes(withdrawalFee(1000, wallet.fees))} on KES 1,000), always shown before you confirm.
+              <FeeTable fees={wallet.fees} />
             </li>
             <li>
               Limits: {formatKes(wallet.limits.sendMax)} per payment, {formatKes(wallet.limits.sendDailyMax)} a day.

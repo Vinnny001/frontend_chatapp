@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, FileText, RefreshCw, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, FileText, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { api, getApiToken } from '../../lib/api.js';
 import { API_URL } from '../../lib/config.js';
 import { formatListTime } from '../../lib/format.js';
@@ -448,7 +448,211 @@ function DisputeDecision({ dispute, members, onClose }) {
   );
 }
 
+/** Any group: who's in it, its settings and activity, and (if it has payments) its money record. */
+function GroupInfo({ groupId, onClose, openUser, openFinance }) {
+  const [d, setD] = useState(null);
+  useEffect(() => {
+    api(`/api/admin/groups/info/${groupId}`).then(setD, (e) => toast(e.message, 'error'));
+  }, [groupId]);
+  if (!d) {
+    return (
+      <Modal title="Group" onClose={onClose} className="gm-modal">
+        <p className="panel-empty">Loading…</p>
+      </Modal>
+    );
+  }
+  const g = d.group;
+  const st = g.settings;
+  return (
+    <Modal title={g.name} onClose={onClose} className="gm-modal ag-wide">
+      <div className="ag-detail">
+        {g.description && <p>{g.description}</p>}
+        <dl className="ag-dl">
+          <dt>Created</dt>
+          <dd>
+            {date(g.createdAt)} by{' '}
+            {g.createdBy ? (
+              <button className="link-btn" onClick={() => openUser(g.createdBy.id)}>
+                {g.createdBy.name}
+              </button>
+            ) : (
+              '—'
+            )}
+          </dd>
+          <dt>Members</dt>
+          <dd>
+            {g.members.length} ({g.members.filter((m) => m.role === 'admin').length} admin{g.members.filter((m) => m.role === 'admin').length === 1 ? '' : 's'})
+            {g.joinRequests ? ` · ${g.joinRequests} waiting to join` : ''}
+          </dd>
+          <dt>Activity</dt>
+          <dd>
+            {g.messages.toLocaleString()} messages · {g.messagesLast30.toLocaleString()} in the last 30 days · last {formatListTime(g.lastMessageAt)}
+          </dd>
+          <dt>Settings</dt>
+          <dd>
+            {[
+              st.onlyAdminsCanSend ? 'only admins can send' : 'everyone can send',
+              `info edited by ${st.editInfo}`,
+              `members added by ${st.addMembers}`,
+              st.inviteLink ? `invite link on${st.approveJoins ? ' (admin approval)' : ''}` : 'no invite link',
+              st.disappearingSeconds ? 'disappearing messages' : null,
+              st.encrypted ? 'end-to-end encrypted' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </dd>
+          <dt>Payments</dt>
+          <dd>
+            <span className={`ag-state ${d.finance.state}`}>{STATE[d.finance.state]}</span>{' '}
+            {d.finance.state !== 'off' && (
+              <button className="link-btn" onClick={openFinance}>
+                Open money record (items, contributions, withdrawals, disputes)
+              </button>
+            )}
+          </dd>
+        </dl>
+        <h4>Members</h4>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Role</th>
+                <th>Joined</th>
+                <th>Payments</th>
+              </tr>
+            </thead>
+            <tbody>
+              {g.members.map((m) => (
+                <tr key={m.id} className="clickable" onClick={() => openUser(m.id)}>
+                  <td>
+                    {m.name}
+                    {m.username ? <span className="admin-muted"> @{m.username}</span> : null}
+                  </td>
+                  <td className="admin-muted">{m.phone}</td>
+                  <td>
+                    <span className="ag-roles">
+                      {m.role === 'admin' && <span className="admin-badge">admin</span>}
+                      {m.officiating && <span className="admin-badge">officiating</span>}
+                      {m.treasurer && <span className="admin-badge">treasurer</span>}
+                      {m.signatory && <span className="admin-badge">signatory</span>}
+                    </span>
+                  </td>
+                  <td>{date(m.joinedAt)}</td>
+                  <td>{m.payments ? (m.verified ? 'on · ID verified' : 'on') : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Every group on ChatApp: search, sort, page. */
+function GroupDirectory({ open }) {
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState('active');
+  const [financeOnly, setFinanceOnly] = useState(false);
+  const [page, setPage] = useState(0);
+  const [d, setD] = useState(null);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const p = new URLSearchParams({ q, sort, page: String(page), ...(financeOnly && { finance: 'on' }) });
+      api(`/api/admin/groups/all?${p}`).then(setD, (e) => toast(e.message, 'error'));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, sort, page, financeOnly]);
+  return (
+    <section className="ag-queue">
+      {d && (
+        <div className="admin-stats">
+          <div className="admin-stat">
+            <span className="admin-stat-label">Groups</span>
+            <strong className="admin-stat-value">{d.stats.groups.toLocaleString()}</strong>
+          </div>
+          <div className="admin-stat">
+            <span className="admin-stat-label">With payments on</span>
+            <strong className="admin-stat-value">{d.stats.withPayments.toLocaleString()}</strong>
+          </div>
+          <div className="admin-stat">
+            <span className="admin-stat-label">Held in group pots</span>
+            <strong className="admin-stat-value">{kes(d.stats.inPots)}</strong>
+          </div>
+        </div>
+      )}
+      <div className="admin-toolbar">
+        <div className="panel-search shared-search">
+          <Search size={16} />
+          <input value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} placeholder="Search group names" />
+        </div>
+        <select className="admin-select" value={sort} onChange={(e) => (setSort(e.target.value), setPage(0))} aria-label="Sort">
+          <option value="active">Recently active</option>
+          <option value="new">Newest</option>
+          <option value="members">Most members</option>
+          <option value="pot">Biggest pot</option>
+        </select>
+        <label className="admin-check">
+          <input type="checkbox" checked={financeOnly} onChange={(e) => (setFinanceOnly(e.target.checked), setPage(0))} /> With payments only
+        </label>
+      </div>
+      <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Members</th>
+              <th>Created by</th>
+              <th>Created</th>
+              <th>Last active</th>
+              <th>Payments</th>
+              <th>Pot</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d?.groups.map((g) => (
+              <tr key={g.id} className="clickable" onClick={() => open(g.id)}>
+                <td>
+                  <strong>{g.name}</strong>
+                </td>
+                <td>
+                  {g.members} <span className="admin-muted">({g.admins} admin{g.admins === 1 ? '' : 's'})</span>
+                </td>
+                <td>{g.createdBy?.name || '—'}</td>
+                <td>{date(g.createdAt)}</td>
+                <td>{formatListTime(g.lastMessageAt)}</td>
+                <td>
+                  <span className={`ag-state ${g.finance}`}>{STATE[g.finance]}</span>
+                  {g.activeItems ? <span className="admin-muted"> · {g.activeItems} active</span> : null}
+                </td>
+                <td>{g.pot ? kes(g.pot) : '–'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {d?.groups.length === 0 && <p className="panel-empty">No groups found.</p>}
+      </div>
+      {d && d.total > d.pageSize && (
+        <div className="ag-pager">
+          <button className="btn btn-ghost" disabled={page === 0} onClick={() => setPage((x) => x - 1)}>
+            Previous
+          </button>
+          <span className="admin-muted">
+            {page * d.pageSize + 1}–{Math.min(d.total, (page + 1) * d.pageSize)} of {d.total}
+          </span>
+          <button className="btn btn-ghost" disabled={(page + 1) * d.pageSize >= d.total} onClick={() => setPage((x) => x + 1)}>
+            Next
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function AdminGroups({ openUser }) {
+  const [view, setView] = useState('review'); // review | all
   const [q, setQ] = useState(null);
   const [groups, setGroups] = useState(null);
   const [open, setOpen] = useState(null); // { verification: userId } | { group: id }
@@ -465,13 +669,23 @@ export default function AdminGroups({ openUser }) {
   };
   if (!q) return <p className="panel-empty">Loading…</p>;
   const empty = !q.verifications.length && !q.financeRequests.length && !q.disputes.length;
+  const waiting = q.verifications.length + q.financeRequests.length + q.disputes.length;
   return (
     <div className="admin-money">
-      <div className="admin-user-actions">
+      <div className="admin-user-actions ag-tabs">
+        <button className={`chip ${view === 'review' ? 'active' : ''}`} onClick={() => setView('review')}>
+          Needs review{waiting ? ` (${waiting})` : ''}
+        </button>
+        <button className={`chip ${view === 'all' ? 'active' : ''}`} onClick={() => setView('all')}>
+          All groups
+        </button>
         <button className="btn btn-ghost" onClick={load}>
           <RefreshCw size={15} /> Refresh
         </button>
       </div>
+      {view === 'all' && <GroupDirectory open={(id) => setOpen({ info: id })} />}
+      {view === 'review' && (
+        <>
       {empty && <p className="hint">Nothing waiting. ID verifications, group payment requests and disputes show here.</p>}
       {q.verifications.length > 0 && (
         <section className="ag-queue">
@@ -516,7 +730,9 @@ export default function AdminGroups({ openUser }) {
           ))}
         </section>
       )}
-      {groups?.length > 0 && (
+        </>
+      )}
+      {view === 'review' && groups?.length > 0 && (
         <section className="ag-queue">
           <h3>Groups with payments</h3>
           <div className="admin-table-wrap">
@@ -546,6 +762,7 @@ export default function AdminGroups({ openUser }) {
         </section>
       )}
       {open?.verification && <VerificationReview userId={open.verification} onClose={done} />}
+      {open?.info && <GroupInfo groupId={open.info} onClose={() => setOpen(null)} openUser={(id) => (setOpen(null), openUser(id))} openFinance={() => setOpen({ group: open.info })} />}
       {open?.group && <GroupReview groupId={open.group} onClose={done} openUser={(id) => (setOpen(null), openUser(id))} />}
     </div>
   );

@@ -54,6 +54,51 @@ function Waiting({ txn, waitingText, doneText, failedText, onClose }) {
   );
 }
 
+// ---------------------------------------------------------------- fee table
+
+/** ChatApp's withdrawal fees by amount, like M-Pesa's table (tap to open). */
+export function FeeTable({ fees, highlight, open: startOpen = false }) {
+  const [open, setOpen] = useState(startOpen);
+  const table = fees?.table || [];
+  if (fees?.mode === 'percent') {
+    return (
+      <p className="hint">
+        Withdrawal fee: free below {formatKes(fees.freeBelow)}; from {formatKes(fees.freeBelow)}, {(fees.rate * 100).toLocaleString()}% (at least {formatKes(fees.min)}).
+      </p>
+    );
+  }
+  if (!table.length) return null;
+  const found = highlight ? table.findIndex((b) => highlight <= b.upTo) : -1;
+  const row = highlight && found < 0 ? table.length - 1 : found;
+  return (
+    <div className="fee-table">
+      <button type="button" className="link-btn" onClick={() => setOpen((x) => !x)}>
+        {open ? 'Hide' : 'See'} withdrawal fees · free below {formatKes(fees.freeBelow)}
+      </button>
+      {open && (
+        <table>
+          <thead>
+            <tr>
+              <th>Amount (KES)</th>
+              <th>Fee</th>
+            </tr>
+          </thead>
+          <tbody>
+            {table.map((b, i) => (
+              <tr key={b.upTo} className={i === row ? 'on' : ''}>
+                <td>
+                  {(i ? table[i - 1].upTo + 1 : 1).toLocaleString()} – {b.upTo.toLocaleString()}
+                </td>
+                <td>{b.fee ? formatKes(b.fee) : 'Free'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- top up
 
 export function TopUpDialog({ onClose }) {
@@ -345,9 +390,7 @@ export function WithdrawDialog({ onClose, onTopUp, onSetNumber }) {
               <strong>{formatKes(amt + fee)}</strong>
             </div>
           )}
-          <p className="hint">
-            Free below {formatKes(wallet.fees.freeBelow)}; from {formatKes(wallet.fees.freeBelow)}, {(wallet.fees.rate * 100).toLocaleString()}% (at least {formatKes(wallet.fees.min)}).
-          </p>
+          <FeeTable fees={wallet.fees} highlight={amt} />
           {amt + fee > wallet.balance && amt > 0 && <p className="form-error">Not enough money: {formatKes(amt + fee)} needed.</p>}
           <PinInput value={pin} onChange={setPin} onEnter={() => submit()} onFingerprint={amt >= wallet.limits.withdrawMin && amt <= wallet.limits.withdrawMax && amt + fee <= wallet.balance ? submit : undefined} fingerprintTitle={`Withdraw ${formatKes(amt)}`} />
           {error && <p className="form-error">{error}</p>}

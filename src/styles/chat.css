@@ -3207,3 +3207,58 @@ button.ring-disc:active {
   filter: brightness(1.06);
   background: linear-gradient(135deg, #f5c542, #d4a017);
 }
+/* admin → money: period chips, two tables side by side, losses */
+.admin-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 2px;
+}
+.admin-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+.admin-neg {
+  color: var(--danger);
+  font-weight: 600;
+}
+/* admin → groups directory */
+.ag-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ag-group-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ag-state {
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  background: var(--panel-3);
+  white-space: nowrap;
+}
+.ag-state.active,
+.ag-state.active_locked {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.ag-state.member_vote,
+.ag-state.platform_review {
+  background: #fff4d6;
+  color: #6b4e00;
+}
+.ag-roles {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.ag-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

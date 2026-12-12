@@ -3905,3 +3905,30 @@ body:has(.admin-page) .modal-backdrop {
   margin-top: 8px;
   width: 100%;
 }
+/* withdrawal fee table */
+.fee-table {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.fee-table .link-btn {
+  justify-self: start;
+}
+.fee-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.fee-table th,
+.fee-table td {
+  padding: 4px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.fee-table th:last-child,
+.fee-table td:last-child {
+  text-align: right;
+}
+.fee-table tr.on td {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
