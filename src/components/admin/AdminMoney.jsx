@@ -273,6 +273,14 @@ function SettingsDialog({ current, onClose }) {
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
 
+const GROUP_FILTERS = [
+  ['all', 'All groups'],
+  ['on', 'Payments on'],
+  ['pending', 'In progress'],
+  ['off', 'Payments off'],
+  ['money', 'Holding money'],
+];
+
 /** Reports for any period, as PDF or CSV (spreadsheets). */
 function ReportDialog({ onClose }) {
   const [type, setType] = useState('summary');
@@ -281,6 +289,8 @@ function ReportDialog({ onClose }) {
   const [to, setTo] = useState(today());
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState(null); // { file, where }: the last report, to open or share
+  const [groupFilter, setGroupFilter] = useState('all');
+  const [groupName, setGroupName] = useState('');
   const quick = [
     ['Last 7 days', 7],
     ['Last 30 days', 30],
@@ -291,7 +301,8 @@ function ReportDialog({ onClose }) {
   async function make() {
     setBusy(true);
     try {
-      const file = await apiFile(`/api/admin/money/report?type=${type}&format=${format}&from=${from}&to=${to}`, `report.${format}`);
+      const extra = type === 'groups' ? `&groups=${groupFilter}${groupName.trim() ? `&q=${encodeURIComponent(groupName.trim())}` : ''}` : '';
+      const file = await apiFile(`/api/admin/money/report?type=${type}&format=${format}&from=${from}&to=${to}${extra}`, `report.${format}`);
       setMade({ file, where: await saveToDevice(file, file.name) });
     } catch (e) {
       toast(e.message, 'error');
@@ -343,10 +354,28 @@ function ReportDialog({ onClose }) {
           {
             summary: 'Totals by kind, commission against M-Pesa’s charges, by withdrawal size and by day, and the money held now.',
             transactions: 'Every top-up, send, withdrawal and group payment started in the period, with its status, fee, M-Pesa charge, ChatApp reference and M-Pesa receipt (when there is one).',
-            groups: 'Every group with payments: its state, treasurer, pot today and the money in and out in the period.',
+            groups: 'Groups with their payments state, officiating admin and treasurer, pot today and the money in and out in the period.',
           }[type]
         }
       </p>
+      {type === 'groups' && (
+        <>
+          <div className="admin-field">
+            <span>Which groups</span>
+            <div className="chip-row admin-periods">
+              {GROUP_FILTERS.map(([k, l]) => (
+                <button key={k} type="button" className={`chip ${groupFilter === k ? 'active' : ''}`} onClick={() => setGroupFilter(k)}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="admin-field">
+            <span>Name contains (optional)</span>
+            <input value={groupName} maxLength={60} onChange={(e) => setGroupName(e.target.value)} placeholder="e.g. welfare" />
+          </label>
+        </>
+      )}
       <div className="chip-row admin-periods">
         {quick.map(([l, n]) => (
           <button key={n} type="button" className={`chip ${from === daysAgo(n) && to === today() ? 'active' : ''}`} onClick={() => (setFrom(daysAgo(n)), setTo(today()))}>

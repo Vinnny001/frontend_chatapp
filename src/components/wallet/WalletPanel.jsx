@@ -16,6 +16,7 @@ import { useChat } from '../../store/chat.js';
 import { formatListTime } from '../../lib/format.js';
 
 const KIND = { topup: 'Top-up', send: 'Sent', withdrawal: 'Withdrawal', contribution: 'Group contribution', group_send: 'From a group', group_refund: 'Group refund' };
+const ACTIVITY_PREVIEW = 5;
 const STATUS = { pending: 'Waiting for M-Pesa', processing: 'On its way', failed: 'Failed', review: 'Being checked' };
 
 function TxnRow({ t, hide }) {
@@ -58,6 +59,7 @@ export default function WalletPanel() {
   const [view, setView] = useState('main'); // main | optin | legal:<type>
   const [dialog, setDialog] = useState(null); // topup | withdraw | pin | number
   const [error, setError] = useState('');
+  const [allActivity, setAllActivity] = useState(false); // Activity shows the last 5 until “View more”
   const verification = useGroupFinance((s) => s.verification);
   const userId = useAuth((s) => s.user?.id);
   const [bio, setBio] = useState(null); // { available, reason }
@@ -147,12 +149,22 @@ export default function WalletPanel() {
         <div className="txn-list">
           {transactions === null && <p className="panel-empty">Loading…</p>}
           {transactions?.length === 0 && <p className="panel-empty">No transactions yet. Top up to get started.</p>}
-          {transactions?.map((t) => (
+          {(allActivity ? transactions : transactions?.slice(0, ACTIVITY_PREVIEW))?.map((t) => (
             <TxnRow key={t.id} t={t} hide={hideAmounts} />
           ))}
-          {hasMore && (
-            <button className="btn btn-ghost" onClick={() => useWallet.getState().loadTransactions({ more: true })}>
-              Load more
+          {!allActivity && (transactions?.length > ACTIVITY_PREVIEW || (transactions?.length === ACTIVITY_PREVIEW && hasMore)) && (
+            <button className="btn btn-ghost txn-more" onClick={() => setAllActivity(true)}>
+              View more
+            </button>
+          )}
+          {allActivity && hasMore && (
+            <button className="btn btn-ghost txn-more" onClick={() => useWallet.getState().loadTransactions({ more: true })}>
+              Load older
+            </button>
+          )}
+          {allActivity && transactions?.length > ACTIVITY_PREVIEW && (
+            <button className="btn btn-ghost txn-more" onClick={() => setAllActivity(false)}>
+              Show less
             </button>
           )}
         </div>
