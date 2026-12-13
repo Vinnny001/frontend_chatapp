@@ -5,7 +5,7 @@ import Modal from '../common/Modal.jsx';
 import PinInput from './PinInput.jsx';
 import { api, apiFile } from '../../lib/api.js';
 import { openFile, saveToDevice, shareFile } from '../../lib/share.js';
-import { toast } from '../../store/ui.js';
+import { toast, useUI } from '../../store/ui.js';
 import { useAuth } from '../../store/auth.js';
 import { useChat } from '../../store/chat.js';
 import { useWallet } from '../../store/wallet.js';
@@ -134,6 +134,9 @@ export default function StatementDialog({ group, onClose }) {
               </button>
               <button className="btn btn-ghost" onClick={() => shareFile(saved, saved.name, { title: 'Share statement' }).catch((e) => toast(e.message, 'error'))}>
                 <Share2 size={16} /> Share
+              </button>
+              <button className="btn btn-ghost" onClick={() => (onClose(), useUI.getState().setIncomingShare({ files: [saved], text: '' }))}>
+                <MessageCircle size={16} /> Send in ChatApp
               </button>
             </div>
           )}

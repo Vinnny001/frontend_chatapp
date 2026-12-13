@@ -62,20 +62,19 @@ export default function ShareTargetDialog() {
   const toggle = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 5 ? s : [...s, id]));
 
   function send() {
+    // Sent right away (the caption above is the message): nothing waits on another screen, so it
+    // still goes if the app is closed now (files are kept on the phone until they're uploaded).
     const chat = useChat.getState();
-    if (selected.length === 1) {
-      // One chat: open it with the files ready to look at and send (or the text typed in).
-      const [id] = selected;
-      chat.openConversation(id);
-      if (files.length) chat.setComposer(id, { sharedFiles: files, sharedCaption: text, sharedAt: Date.now() });
-      else chat.setComposer(id, { draft: text, prefilledAt: Date.now() });
-    } else {
-      for (const id of selected) {
-        if (files.length) files.forEach((f, i) => chat.sendMedia(id, f, { type: fileKind(f), text: i === 0 ? text : '' }));
-        else chat.sendMessage(id, { text });
-      }
-      toast(`Sent to ${selected.length} chats`);
+    for (const id of selected) {
+      if (files.length) files.forEach((f, i) => chat.sendMedia(id, f, { type: fileKind(f), text: i === 0 ? text : '' }));
+      else chat.sendMessage(id, { text });
     }
+    // Then show where it went: whatever was open on top (the admin page, a side panel) closes.
+    const ui = useUI.getState();
+    ui.setAdminOpen(false);
+    ui.closePanel();
+    if (selected.length === 1) chat.openConversation(selected[0]);
+    else toast(`Sent to ${selected.length} chats`);
     close();
   }
 

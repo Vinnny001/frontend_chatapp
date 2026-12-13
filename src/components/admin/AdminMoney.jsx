@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileSearch, Share2, FileSpreadsheet, RefreshCw, Search, ShieldCheck, Wallet } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileSearch, MessageCircle, Share2, FileSpreadsheet, RefreshCw, Search, ShieldCheck, Wallet } from 'lucide-react';
 import { api, apiFile } from '../../lib/api.js';
 import { openFile, saveToDevice, shareFile } from '../../lib/share.js';
 import { formatListTime } from '../../lib/format.js';
-import { toast } from '../../store/ui.js';
+import { toast, useUI } from '../../store/ui.js';
 import Modal from '../common/Modal.jsx';
 
 const kes = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
@@ -291,6 +291,7 @@ function ReportDialog({ onClose }) {
   const [made, setMade] = useState(null); // { file, where }: the last report, to open or share
   const [groupFilter, setGroupFilter] = useState('all');
   const [groupName, setGroupName] = useState('');
+  const [withTxns, setWithTxns] = useState(false);
   const quick = [
     ['Last 7 days', 7],
     ['Last 30 days', 30],
@@ -301,7 +302,7 @@ function ReportDialog({ onClose }) {
   async function make() {
     setBusy(true);
     try {
-      const extra = type === 'groups' ? `&groups=${groupFilter}${groupName.trim() ? `&q=${encodeURIComponent(groupName.trim())}` : ''}` : '';
+      const extra = type === 'groups' ? `&groups=${groupFilter}${withTxns ? '&withTxns=1' : ''}${groupName.trim() ? `&q=${encodeURIComponent(groupName.trim())}` : ''}` : '';
       const file = await apiFile(`/api/admin/money/report?type=${type}&format=${format}&from=${from}&to=${to}${extra}`, `report.${format}`);
       setMade({ file, where: await saveToDevice(file, file.name) });
     } catch (e) {
@@ -332,6 +333,9 @@ function ReportDialog({ onClose }) {
           </button>
           <button className="btn btn-ghost" onClick={() => shareFile(made.file, made.file.name, { title: 'Share report' }).catch((e) => toast(e.message, 'error'))}>
             <Share2 size={16} /> Share
+          </button>
+          <button className="btn btn-ghost" onClick={() => useUI.getState().setIncomingShare({ files: [made.file], text: '' })}>
+            <MessageCircle size={16} /> Send in ChatApp
           </button>
         </div>
       )}
@@ -373,6 +377,13 @@ function ReportDialog({ onClose }) {
           <label className="admin-field">
             <span>Name contains (optional)</span>
             <input value={groupName} maxLength={60} onChange={(e) => setGroupName(e.target.value)} placeholder="e.g. welfare" />
+          </label>
+          <label className="check-row">
+            <input type="checkbox" checked={withTxns} onChange={(e) => setWithTxns(e.target.checked)} />
+            <span>
+              Include each group’s transactions
+              <small>Every contribution, payout, send and refund in the period, group by group, with references</small>
+            </span>
           </label>
         </>
       )}
