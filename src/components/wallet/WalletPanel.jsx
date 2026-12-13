@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, Eye, EyeOff, FileText, Fingerprint, KeyRound, Lock, Phone, Plus, Send, ShieldCheck, Wallet as WalletIcon } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Eye, EyeOff, FileSpreadsheet, FileText, Fingerprint, KeyRound, Lock, Phone, Plus, Send, ShieldCheck, Wallet as WalletIcon } from 'lucide-react';
 import { VerificationForm } from '../groups/GroupForms.jsx';
 import { useGroupFinance } from '../../store/groupFinance.js';
 import SidePanel from '../sidebar/SidePanel.jsx';
 import OptInFlow from './OptInFlow.jsx';
 import LegalPage, { LEGAL_TITLES } from './LegalPage.jsx';
+import StatementDialog from './StatementDialog.jsx';
 import { ChangePinDialog, DestinationDialog, FingerprintDialog, TopUpDialog, WithdrawDialog } from './MoneyDialogs.jsx';
 import { biometricStatus, disableBiometric, localKeyId } from '../../lib/biometric.js';
 import { useAuth } from '../../store/auth.js';
@@ -156,6 +157,15 @@ export default function WalletPanel() {
           )}
         </div>
 
+        <button className="wallet-row statement-row" onClick={() => setDialog('statement')}>
+          <FileSpreadsheet size={18} />
+          <span>
+            Statement
+            <small>A PDF of your transactions, up to {wallet.limits?.statementMonths || 6} months back: to your chat or email</small>
+          </span>
+          <ChevronRight size={18} />
+        </button>
+
         <h3 className="section-label">Security and settings</h3>
         <div className="settings-group wallet-settings">
           <button className="wallet-row" onClick={() => setDialog('number')}>
@@ -222,6 +232,7 @@ export default function WalletPanel() {
       {dialog === 'pin' && <ChangePinDialog onClose={() => setDialog(null)} />}
       {dialog === 'number' && <DestinationDialog onClose={() => setDialog(null)} />}
       {dialog === 'verify' && <VerificationForm onClose={() => setDialog(null)} />}
+      {dialog === 'statement' && <StatementDialog onClose={() => setDialog(null)} />}
       {dialog === 'fingerprint' && <FingerprintDialog userId={userId} onClose={() => setDialog(null)} />}
     </SidePanel>
   );

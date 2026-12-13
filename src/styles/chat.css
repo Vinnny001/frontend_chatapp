@@ -3262,3 +3262,11 @@ button.ring-disc:active {
   justify-content: space-between;
   gap: 8px;
 }
+/* admin → money settings: what users pay under 'M-Pesa charge + commission' */
+.fee-preview td:not(:first-child),
+.fee-preview th:not(:first-child) {
+  text-align: right;
+}
+.ag-wide .admin-two .admin-field textarea {
+  min-height: 120px;
+}

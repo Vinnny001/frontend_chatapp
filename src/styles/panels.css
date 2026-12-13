@@ -3932,3 +3932,61 @@ body:has(.admin-page) .modal-backdrop {
   background: var(--accent-soft);
   font-weight: 600;
 }
+
+/* ---------------------------------------------------------------- statements */
+.statement-form .field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin-top: 4px;
+}
+.statement-form .chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.statement-dates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.statement-dates input {
+  min-width: 0;
+  width: 100%;
+}
+.statement-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  cursor: pointer;
+  min-width: 0;
+}
+.check-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  flex: none;
+}
+.check-row > svg {
+  flex: none;
+  color: var(--text-2);
+}
+.check-row span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-weight: 500;
+}
+.check-row small {
+  color: var(--text-3, var(--text-2));
+  font-weight: 400;
+  font-size: 12.5px;
+}

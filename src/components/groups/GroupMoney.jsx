@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, BadgeCheck, ChevronRight, Clock, HandCoins, LockOpen, PauseCircle, ShieldCheck, Users, Vote } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, ChevronRight, Clock, FileSpreadsheet, HandCoins, LockOpen, PauseCircle, ShieldCheck, Users, Vote } from 'lucide-react';
 import Modal from '../common/Modal.jsx';
 import { ITEM_LABEL, STATE_LABEL, useGroupFinance } from '../../store/groupFinance.js';
 import { formatKes, useWallet } from '../../store/wallet.js';
 import { toast, useUI } from '../../store/ui.js';
+import StatementDialog from '../wallet/StatementDialog.jsx';
+import { useChat } from '../../store/chat.js';
 import { ContributeDialog, DecideDialog, DisputeForm, FinanceRequestForm, ItemForm, RolesForm, TerminateDialog, VerificationForm, WithdrawalForm } from './GroupForms.jsx';
 
 // Group payments in a group chat (spec 6 to 13): the sheet behind the gold KES button, the vote
@@ -347,6 +349,11 @@ export function GroupMoneySheet({ conversationId, onClose }) {
                 <HandCoins size={15} /> Request withdrawal
               </button>
             )}
+            {me.role === 'treasurer' && (
+              <button className="btn btn-ghost" onClick={() => setDialog({ kind: 'statement' })} title="Make the group’s statement and share it with members">
+                <FileSpreadsheet size={15} /> Statement
+              </button>
+            )}
           </div>
         )}
         {me.role === 'treasurer' && f.withdrawalBlockers.length > 0 && <p className="hint">{f.withdrawalBlockers.join(' · ')}</p>}
@@ -511,6 +518,7 @@ export function GroupMoneySheet({ conversationId, onClose }) {
       {dialog?.kind === 'withdraw' && <WithdrawalForm finance={f} onClose={close} />}
       {dialog?.kind === 'decide' && <DecideDialog withdrawal={dialog.withdrawal} decision={dialog.decision} onClose={close} />}
       {dialog?.kind === 'dispute' && <DisputeForm finance={f} onClose={close} />}
+      {dialog?.kind === 'statement' && <StatementDialog group={{ id: conversationId, name: useChat.getState().conversations[conversationId]?.name }} onClose={close} />}
     </Modal>
   );
 }

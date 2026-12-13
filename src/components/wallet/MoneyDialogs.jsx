@@ -95,6 +95,7 @@ export function FeeTable({ fees, highlight, open: startOpen = false }) {
           </tbody>
         </table>
       )}
+      {open && fees.includesMpesa && <p className="hint">The fee includes what M-Pesa charges to send the money to you.</p>}
     </div>
   );
 }

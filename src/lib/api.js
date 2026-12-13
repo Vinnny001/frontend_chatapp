@@ -40,6 +40,34 @@ export async function api(path, { method = 'GET', body, headers: extra } = {}) {
   return data;
 }
 
+/** A file from the API (a statement or report): → File, named by the server. */
+export async function apiFile(path, fallbackName = 'download') {
+  let res;
+  try {
+    res = await fetch(API_URL + path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  } catch {
+    throw new ApiError(0, 'Cannot reach the server. Check your connection.');
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && token) onUnauthorized(data.code);
+    throw new ApiError(res.status, data.message || `Request failed (${res.status})`, data.errors, data.code);
+  }
+  const blob = await res.blob();
+  const name = res.headers.get('X-Filename') || fallbackName;
+  return new File([blob], name, { type: blob.type || 'application/octet-stream' });
+}
+
+/** Saves a file to the computer (browser download). */
+export function saveFile(file) {
+  const url = URL.createObjectURL(file);
+  const a = Object.assign(document.createElement('a'), { href: url, download: file.name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
 /** Uploads one file with progress reporting. Resolves to { url, name, size, mime }. */
 export function uploadFile(file, { onProgress, name } = {}) {
   return new Promise((resolve, reject) => {

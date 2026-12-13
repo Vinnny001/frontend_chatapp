@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, RefreshCw, Search, ShieldCheck, Wallet } from 'lucide-react';
-import { api } from '../../lib/api.js';
+import { AlertTriangle, CheckCircle2, Download, FileSearch, FileSpreadsheet, RefreshCw, Search, ShieldCheck, Wallet } from 'lucide-react';
+import { api, apiFile, saveFile } from '../../lib/api.js';
 import { formatListTime } from '../../lib/format.js';
 import { toast } from '../../store/ui.js';
 import Modal from '../common/Modal.jsx';
@@ -74,27 +74,54 @@ function CommissionDialog({ available, onClose }) {
   );
 }
 
-/** Fees and limits (password to save). */
+/** "1500: 5" per line → [{ upTo: 1500, fee: 5 }] */
+const parseBands = (text) =>
+  String(text || '')
+    .split(/\n+/)
+    .map((l) => l.replace(/[, ]/g, '').split(':'))
+    .filter((x) => x[0])
+    .map(([upTo, fee]) => ({ upTo: Number(upTo), fee: Number(fee) }))
+    .sort((a, b) => a.upTo - b.upTo);
+const bandFor = (amount, bands) => (bands.length ? (bands.find((b) => amount <= b.upTo) || bands[bands.length - 1]).fee : 0);
+
+/** The 'cover' rule as users see it (the same sum the server makes): per range, M-Pesa's charge + commission. */
+function coverRows(costs, commissions, freeBelow) {
+  const edges = [...new Set([...costs.map((b) => b.upTo), ...commissions.map((b) => b.upTo), ...(freeBelow > 1 ? [freeBelow - 1] : [])])].filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+  return edges.map((upTo, i) => {
+    const from = i ? edges[i - 1] + 1 : 1;
+    if (upTo < freeBelow) return { from, upTo, mpesa: 0, commission: 0, fee: 0 };
+    const mpesa = bandFor(upTo, costs);
+    const commission = bandFor(upTo, commissions);
+    return { from, upTo, mpesa, commission, fee: mpesa + commission };
+  });
+}
+
+/** Fees, limits, M-Pesa's charges and statements (password to save). */
 function SettingsDialog({ current, onClose }) {
   const toText = (bands) => (bands || []).map((x) => `${x.upTo}: ${x.fee}`).join('\n');
-  const [s, setS] = useState({ ...current, feeMode: current.feeMode || 'table', feeRatePct: String(+((current.feeRate ?? 0.015) * 100).toFixed(3)), feeText: toText(current.withdrawFees), payoutText: toText(current.payoutCosts), topupText: toText(current.topupCosts) });
-  // "1500: 5" per line → [{ upTo: 1500, fee: 5 }]
-  const parse = (text) =>
-    text
-      .split(/\n+/)
-      .map((l) => l.replace(/[, ]/g, '').split(':'))
-      .filter((x) => x[0])
-      .map(([upTo, fee]) => ({ upTo: Number(upTo), fee: Number(fee) }));
+  const [s, setS] = useState({
+    ...current,
+    feeMode: current.feeMode || 'cover',
+    feeRatePct: String(+((current.feeRate ?? 0.015) * 100).toFixed(3)),
+    feeText: toText(current.withdrawFees),
+    commissionText: toText(current.commissionFees),
+    payoutText: toText(current.payoutCosts),
+    topupText: toText(current.topupCosts),
+    statementMonths: current.statementMonths ?? 6,
+    groupStatementMonths: current.groupStatementMonths ?? 3,
+  });
   const [password, setPassword] = useState('');
+  const set = (k) => (e) => setS((x) => ({ ...x, [k]: e.target.value }));
   const field = (k, label, hint) => (
     <label className="admin-field">
       <span>
         {label}
         {hint && <small className="admin-muted"> · {hint}</small>}
       </span>
-      <input inputMode="decimal" value={s[k]} onChange={(e) => setS((x) => ({ ...x, [k]: e.target.value }))} />
+      <input inputMode="decimal" value={s[k]} onChange={set(k)} />
     </label>
   );
+  const preview = s.feeMode === 'cover' ? coverRows(parseBands(s.payoutText), parseBands(s.commissionText), Number(s.feeFreeBelow) || 0) : [];
   async function save() {
     try {
       const n = (k) => Number(s[k]);
@@ -105,18 +132,21 @@ function SettingsDialog({ current, onClose }) {
           feeRate: Number(s.feeRatePct) / 100,
           feeMin: n('feeMin'),
           feeFreeBelow: n('feeFreeBelow'),
-          withdrawFees: parse(s.feeText),
+          withdrawFees: parseBands(s.feeText),
+          commissionFees: parseBands(s.commissionText),
+          statementMonths: n('statementMonths'),
+          groupStatementMonths: n('groupStatementMonths'),
           topupMax: n('topupMax'),
           sendMax: n('sendMax'),
           sendDailyMax: n('sendDailyMax'),
           withdrawMax: n('withdrawMax'),
           withdrawDailyMax: n('withdrawDailyMax'),
-          payoutCosts: parse(s.payoutText),
-          topupCosts: parse(s.topupText),
+          payoutCosts: parseBands(s.payoutText),
+          topupCosts: parseBands(s.topupText),
           password,
         },
       });
-      toast('Fees and limits saved');
+      toast('Settings saved');
       onClose(true);
     } catch (e) {
       toast(e.message, 'error');
@@ -125,6 +155,7 @@ function SettingsDialog({ current, onClose }) {
   return (
     <Modal
       title="Fees, limits and M-Pesa charges"
+      className="ag-wide"
       onClose={() => onClose(false)}
       footer={
         <button className="btn btn-primary" onClick={save} disabled={!password}>
@@ -132,12 +163,27 @@ function SettingsDialog({ current, onClose }) {
         </button>
       }
     >
-      <p className="hint">Sending to another ChatApp user is always free. The fee applies to withdrawals (money leaving ChatApp).</p>
+      <p className="hint">Sending to another ChatApp user is always free. The fee applies to withdrawals (money leaving ChatApp). Tables: one range per line, <code>up to: amount</code>, e.g. <code>1500: 5</code>.</p>
+
+      <h4>What M-Pesa charges ChatApp</h4>
+      <p className="hint">From your paybill’s Safaricom tariff. Daraja B2C (bulk payment): free up to KES 100, then 5 up to 1,500, 9 up to 5,000, 11 up to 20,000 and 13 up to 250,000.</p>
+      <div className="admin-two">
+        <label className="admin-field">
+          <span>Payouts (B2C: withdrawals)</span>
+          <textarea rows={5} value={s.payoutText} onChange={set('payoutText')} />
+        </label>
+        <label className="admin-field">
+          <span>Top-ups (empty if customers pay)</span>
+          <textarea rows={5} value={s.topupText} onChange={set('topupText')} />
+        </label>
+      </div>
+
       <div className="admin-field">
         <span>Withdrawal fee rule (what users pay)</span>
         <div className="segmented">
           {[
-            ['table', 'Table (ranges, like M-Pesa)'],
+            ['cover', 'M-Pesa charge + commission'],
+            ['table', 'Fixed table'],
             ['percent', 'Percentage'],
           ].map(([k, l]) => (
             <button key={k} type="button" className={s.feeMode === k ? 'active' : ''} onClick={() => setS((x) => ({ ...x, feeMode: k }))}>
@@ -146,6 +192,51 @@ function SettingsDialog({ current, onClose }) {
           ))}
         </div>
       </div>
+      {s.feeMode === 'cover' && (
+        <>
+          <p className="hint">Users pay M-Pesa’s charge for their withdrawal plus ChatApp’s commission for that range, so every withdrawal pays for itself. If Safaricom changes its charges, update the payouts table above and the fees follow.</p>
+          <label className="admin-field">
+            <span>ChatApp commission</span>
+            <textarea rows={8} value={s.commissionText} onChange={set('commissionText')} />
+          </label>
+          {field('feeFreeBelow', 'Free below (KES)', '101 = free up to 100')}
+          <div className="admin-table-wrap">
+            <table className="admin-table fee-preview">
+              <thead>
+                <tr>
+                  <th>Withdrawal (KES)</th>
+                  <th>M-Pesa</th>
+                  <th>Commission</th>
+                  <th>User pays</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.map((r) => (
+                  <tr key={r.upTo}>
+                    <td>
+                      {r.from.toLocaleString()} – {r.upTo.toLocaleString()}
+                    </td>
+                    <td>{r.mpesa}</td>
+                    <td>{r.commission}</td>
+                    <td>
+                      <strong>{r.fee ? r.fee : 'Free'}</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {s.feeMode === 'table' && (
+        <label className="admin-field">
+          <span>
+            Withdrawal fees
+            <small className="admin-muted"> · e.g. <code>99: 0</code> then <code>500: 7</code>. Check each is above M-Pesa’s charge.</small>
+          </span>
+          <textarea rows={11} value={s.feeText} onChange={set('feeText')} />
+        </label>
+      )}
       {s.feeMode === 'percent' && (
         <>
           {field('feeRatePct', 'Withdrawal fee (%)', 'e.g. 1.5')}
@@ -153,32 +244,179 @@ function SettingsDialog({ current, onClose }) {
           {field('feeFreeBelow', 'Free below (KES)', 'withdrawals under this pay no fee')}
         </>
       )}
-      <label className="admin-field" hidden={s.feeMode !== 'table'}>
-        <span>
-          Withdrawal fees
-          <small className="admin-muted"> · one range per line, <code>up to: fee</code>, e.g. <code>99: 0</code> then <code>500: 7</code></small>
-        </span>
-        <textarea rows={11} value={s.feeText} onChange={(e) => setS((x) => ({ ...x, feeText: e.target.value }))} />
-      </label>
-      {field('topupMax', 'Largest top-up (KES)')}
-      {field('sendMax', 'Largest send (KES)')}
-      {field('sendDailyMax', 'Sends per day (KES)')}
-      {field('withdrawMax', 'Largest withdrawal (KES)')}
-      {field('withdrawDailyMax', 'Withdrawals per day (KES)')}
-      <h4>What M-Pesa charges ChatApp</h4>
-      <p className="hint">One band per line: <code>up to: charge</code>, e.g. <code>1500: 5</code>. Copy these from your paybill’s Safaricom tariff (your account manager has it). They’re used to show your real profit; they don’t change what users pay.</p>
-      <label className="admin-field">
-        <span>Payouts (B2C: withdrawals)</span>
-        <textarea rows={5} value={s.payoutText} onChange={(e) => setS((x) => ({ ...x, payoutText: e.target.value }))} />
-      </label>
-      <label className="admin-field">
-        <span>Top-ups (leave empty if customers pay the paybill charge)</span>
-        <textarea rows={3} value={s.topupText} onChange={(e) => setS((x) => ({ ...x, topupText: e.target.value }))} />
-      </label>
+
+      <h4>Limits</h4>
+      <div className="admin-two">
+        {field('topupMax', 'Largest top-up (KES)')}
+        {field('sendMax', 'Largest send (KES)')}
+        {field('sendDailyMax', 'Sends per day (KES)')}
+        {field('withdrawMax', 'Largest withdrawal (KES)')}
+        {field('withdrawDailyMax', 'Withdrawals per day (KES)')}
+      </div>
+
+      <h4>Statements</h4>
+      <p className="hint">How far back people can ask for a transaction statement (1 to 24 months). Only a group’s treasurer can make the group’s statement, and shares it in the group.</p>
+      <div className="admin-two">
+        {field('statementMonths', 'Personal statements (months)')}
+        {field('groupStatementMonths', 'Group statements (months)')}
+      </div>
+
       <label className="admin-field">
         <span>Your password (to confirm)</span>
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
       </label>
+    </Modal>
+  );
+}
+
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
+const daysAgo = (n) => new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
+
+/** Reports for any period, as PDF or CSV (spreadsheets). */
+function ReportDialog({ onClose }) {
+  const [type, setType] = useState('summary');
+  const [format, setFormat] = useState('pdf');
+  const [from, setFrom] = useState(daysAgo(30));
+  const [to, setTo] = useState(today());
+  const [busy, setBusy] = useState(false);
+  const quick = [
+    ['Last 7 days', 7],
+    ['Last 30 days', 30],
+    ['Last 90 days', 90],
+    ['Last year', 365],
+  ];
+  const monthStart = `${today().slice(0, 8)}01`;
+  async function make() {
+    setBusy(true);
+    try {
+      saveFile(await apiFile(`/api/admin/money/report?type=${type}&format=${format}&from=${from}&to=${to}`, `report.${format}`));
+      toast('Report downloaded');
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      title="Reports"
+      onClose={onClose}
+      footer={
+        <button className="btn btn-primary" onClick={make} disabled={busy || !from || !to || from > to}>
+          <Download size={16} /> {busy ? 'Making the report…' : 'Download'}
+        </button>
+      }
+    >
+      <div className="admin-field">
+        <span>Report</span>
+        <div className="segmented">
+          {[
+            ['summary', 'Money summary'],
+            ['transactions', 'All transactions'],
+            ['groups', 'Groups'],
+          ].map(([k, l]) => (
+            <button key={k} type="button" className={type === k ? 'active' : ''} onClick={() => setType(k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="hint">
+        {
+          {
+            summary: 'Totals by kind, commission against M-Pesa’s charges, by withdrawal size and by day, and the money held now.',
+            transactions: 'Every top-up, send, withdrawal and group payment started in the period, with its status, fee, M-Pesa charge and receipt.',
+            groups: 'Every group with payments: its state, treasurer, pot today and the money in and out in the period.',
+          }[type]
+        }
+      </p>
+      <div className="chip-row admin-periods">
+        {quick.map(([l, n]) => (
+          <button key={n} type="button" className={`chip ${from === daysAgo(n) && to === today() ? 'active' : ''}`} onClick={() => (setFrom(daysAgo(n)), setTo(today()))}>
+            {l}
+          </button>
+        ))}
+        <button type="button" className={`chip ${from === monthStart && to === today() ? 'active' : ''}`} onClick={() => (setFrom(monthStart), setTo(today()))}>
+          This month
+        </button>
+      </div>
+      <div className="admin-two">
+        <label className="admin-field">
+          <span>From</span>
+          <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
+        </label>
+        <label className="admin-field">
+          <span>To</span>
+          <input type="date" value={to} min={from} max={today()} onChange={(e) => setTo(e.target.value)} />
+        </label>
+      </div>
+      <div className="admin-field">
+        <span>Format</span>
+        <div className="segmented">
+          {[
+            ['pdf', 'PDF (to read or print)'],
+            ['csv', 'CSV (Excel, Sheets)'],
+          ].map(([k, l]) => (
+            <button key={k} type="button" className={format === k ? 'active' : ''} onClick={() => setFormat(k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Is a statement someone shows us genuine? Look up the reference printed on it. */
+function StatementCheckDialog({ onClose }) {
+  const [ref, setRef] = useState('');
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  async function check() {
+    setError('');
+    setResult(null);
+    try {
+      setResult((await api(`/api/admin/money/statements/${encodeURIComponent(ref.trim())}`)).statement);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  const day = (d) => new Date(d).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' });
+  return (
+    <Modal title="Check a statement" onClose={onClose}>
+      <p className="hint">Every statement has a reference like ST-1A2B3C4D5E on each page. Enter it to see what ChatApp actually issued, then compare with the copy you were shown.</p>
+      <label className="admin-field">
+        <span>Statement reference</span>
+        <input value={ref} onChange={(e) => setRef(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && check()} placeholder="ST-…" />
+      </label>
+      <button className="btn btn-primary" onClick={check} disabled={ref.trim().length < 6}>
+        Check
+      </button>
+      {error && <p className="form-error">{error}</p>}
+      {result && (
+        <div className="money-breakdown">
+          <span>Issued</span>
+          <strong>{formatListTime(result.at)}</strong>
+          <span>{result.kind === 'group' ? 'Group' : 'Wallet of'}</span>
+          <strong>{result.kind === 'group' ? `${result.group} (by ${result.by}, treasurer)` : result.by}</strong>
+          <span>Period</span>
+          <strong>
+            {day(result.from)} to {day(new Date(new Date(result.to) - 1))}
+          </strong>
+          <span>Opening balance</span>
+          <strong>{kes(result.opening)}</strong>
+          <span>Closing balance</span>
+          <strong>{kes(result.closing)}</strong>
+          <span>Transactions</span>
+          <strong>{result.rows}</strong>
+          {result.emailedTo && (
+            <>
+              <span>Emailed to</span>
+              <strong>{result.emailedTo}</strong>
+            </>
+          )}
+        </div>
+      )}
     </Modal>
   );
 }
@@ -390,12 +628,18 @@ export default function AdminMoney({ openUser }) {
         <button className="btn btn-ghost" onClick={checkBalance} disabled={balance?.status === 'pending'}>
           <RefreshCw size={16} /> {balance?.status === 'pending' ? 'Asking M-Pesa…' : 'Check M-Pesa balance'}
         </button>
+        <button className="btn btn-ghost" onClick={() => setDialog('reports')}>
+          <FileSpreadsheet size={16} /> Reports
+        </button>
+        <button className="btn btn-ghost" onClick={() => setDialog('statement')}>
+          <FileSearch size={16} /> Check a statement
+        </button>
         <button className="btn btn-ghost" onClick={verify} disabled={ledger?.checking}>
           <ShieldCheck size={16} /> {ledger?.checking ? 'Checking…' : 'Check the ledger'}
         </button>
       </div>
       <p className="hint">
-        Withdrawal fees: {s.settings.feeMode === 'percent' ? `free below ${kes(s.settings.feeFreeBelow)}, then ${+(s.settings.feeRate * 100).toFixed(3)}% (at least ${kes(s.settings.feeMin)})` : s.settings.withdrawFees.map((x, i) => `${(i ? s.settings.withdrawFees[i - 1].upTo + 1 : 1).toLocaleString()}–${x.upTo.toLocaleString()}: ${x.fee ? kes(x.fee) : 'free'}`).join(' · ')}. Sends between ChatApp users are free.
+        Withdrawal fees{s.settings.feeMode === 'cover' ? ' (M-Pesa charge + commission)' : ''}: {s.settings.feeMode === 'percent' ? `free below ${kes(s.settings.feeFreeBelow)}, then ${+(s.settings.feeRate * 100).toFixed(3)}% (at least ${kes(s.settings.feeMin)})` : (s.settings.feeMode === 'cover' ? coverRows(s.settings.payoutCosts, s.settings.commissionFees, s.settings.feeFreeBelow) : s.settings.withdrawFees.map((x, i) => ({ ...x, from: i ? s.settings.withdrawFees[i - 1].upTo + 1 : 1 }))).map((x) => `${x.from.toLocaleString()}–${x.upTo.toLocaleString()}: ${x.fee ? kes(x.fee) : 'free'}`).join(' · ')}. Sends between ChatApp users are free. Statements: {s.settings.statementMonths} months back (groups {s.settings.groupStatementMonths}).
       </p>
 
       {s.bands.length > 0 && (
@@ -613,6 +857,8 @@ export default function AdminMoney({ openUser }) {
 
       {dialog === 'commission' && <CommissionDialog available={b.commission} onClose={(ok) => (setDialog(null), ok && (loadSummary(), loadList()))} />}
       {dialog === 'settings' && <SettingsDialog current={s.settings} onClose={(ok) => (setDialog(null), ok && loadSummary())} />}
+      {dialog === 'reports' && <ReportDialog onClose={() => setDialog(null)} />}
+      {dialog === 'statement' && <StatementCheckDialog onClose={() => setDialog(null)} />}
       {dialog?.resolve && <ResolveDialog txn={dialog.resolve} onClose={(ok) => (setDialog(null), ok && (loadSummary(), loadList()))} />}
     </div>
   );
