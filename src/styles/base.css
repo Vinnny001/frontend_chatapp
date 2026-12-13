@@ -729,3 +729,37 @@ h3 {
   white-space: nowrap;
   border: 0;
 }
+
+/* ---------------------------------------------------------------- an app, not a web page
+   Nothing on screen can be selected, long-press copied or dragged out like page text: messages
+   are copied with their own Copy action (message menu, selection bar), numbers and links with
+   their copy buttons. What stays selectable: whatever you type, editable text, the admin page
+   (staff copy references and phone numbers), and message text on a computer (as on WhatsApp Web). */
+html,
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none; /* no "Copy / Share / Select all" bubble on a long press */
+  -webkit-tap-highlight-color: transparent;
+}
+img,
+video,
+svg,
+a {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+input,
+textarea,
+select,
+[contenteditable]:not([contenteditable='false']),
+.admin-page,
+.selectable {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+html:not(.native-app) .bubble .text {
+  -webkit-user-select: text;
+  user-select: text;
+}
