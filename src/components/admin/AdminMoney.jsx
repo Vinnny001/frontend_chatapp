@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, FileSearch, FileSpreadsheet, RefreshCw, Search, ShieldCheck, Wallet } from 'lucide-react';
-import { api, apiFile, saveFile } from '../../lib/api.js';
+import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileSearch, Share2, FileSpreadsheet, RefreshCw, Search, ShieldCheck, Wallet } from 'lucide-react';
+import { api, apiFile } from '../../lib/api.js';
+import { openFile, saveToDevice, shareFile } from '../../lib/share.js';
 import { formatListTime } from '../../lib/format.js';
 import { toast } from '../../store/ui.js';
 import Modal from '../common/Modal.jsx';
@@ -279,6 +280,7 @@ function ReportDialog({ onClose }) {
   const [from, setFrom] = useState(daysAgo(30));
   const [to, setTo] = useState(today());
   const [busy, setBusy] = useState(false);
+  const [made, setMade] = useState(null); // { file, where }: the last report, to open or share
   const quick = [
     ['Last 7 days', 7],
     ['Last 30 days', 30],
@@ -289,8 +291,8 @@ function ReportDialog({ onClose }) {
   async function make() {
     setBusy(true);
     try {
-      saveFile(await apiFile(`/api/admin/money/report?type=${type}&format=${format}&from=${from}&to=${to}`, `report.${format}`));
-      toast('Report downloaded');
+      const file = await apiFile(`/api/admin/money/report?type=${type}&format=${format}&from=${from}&to=${to}`, `report.${format}`);
+      setMade({ file, where: await saveToDevice(file, file.name) });
     } catch (e) {
       toast(e.message, 'error');
     } finally {
@@ -307,6 +309,21 @@ function ReportDialog({ onClose }) {
         </button>
       }
     >
+      {made && (
+        <div className="report-made">
+          <CheckCircle2 size={20} className="ok" />
+          <span>
+            <strong>{made.file.name}</strong>
+            <small>{made.where ? `Saved to ${made.where}` : 'Saved'}</small>
+          </span>
+          <button className="btn btn-ghost" onClick={() => openFile(made.file, made.file.name).catch((e) => toast(e.message, 'error'))}>
+            <ExternalLink size={16} /> Open
+          </button>
+          <button className="btn btn-ghost" onClick={() => shareFile(made.file, made.file.name, { title: 'Share report' }).catch((e) => toast(e.message, 'error'))}>
+            <Share2 size={16} /> Share
+          </button>
+        </div>
+      )}
       <div className="admin-field">
         <span>Report</span>
         <div className="segmented">
@@ -325,7 +342,7 @@ function ReportDialog({ onClose }) {
         {
           {
             summary: 'Totals by kind, commission against M-Pesa’s charges, by withdrawal size and by day, and the money held now.',
-            transactions: 'Every top-up, send, withdrawal and group payment started in the period, with its status, fee, M-Pesa charge and receipt.',
+            transactions: 'Every top-up, send, withdrawal and group payment started in the period, with its status, fee, M-Pesa charge, ChatApp reference and M-Pesa receipt (when there is one).',
             groups: 'Every group with payments: its state, treasurer, pot today and the money in and out in the period.',
           }[type]
         }
@@ -778,7 +795,7 @@ export default function AdminMoney({ openUser }) {
       <div className="admin-toolbar">
         <div className="panel-search shared-search">
           <Search size={16} />
-          <input value={filter.q} onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))} placeholder="M-Pesa code or phone" />
+          <input value={filter.q} onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))} placeholder="Reference (TX…), M-Pesa code or phone" />
         </div>
         <select className="admin-select" value={filter.kind} onChange={(e) => setFilter((f) => ({ ...f, kind: e.target.value }))} aria-label="Kind">
           <option value="">All kinds</option>
@@ -807,7 +824,8 @@ export default function AdminMoney({ openUser }) {
               <th>Amount</th>
               <th>Fee</th>
               <th>M-Pesa charge</th>
-              <th>M-Pesa</th>
+              <th>Reference</th>
+              <th>M-Pesa receipt</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -835,6 +853,7 @@ export default function AdminMoney({ openUser }) {
                 <td>{kes(t.amount)}</td>
                 <td>{t.fee ? kes(t.fee) : '–'}</td>
                 <td className={t.mpesaCost > (t.fee || 0) && ['withdrawal', 'group_withdrawal'].includes(t.kind) ? 'admin-neg' : ''}>{t.mpesaCost != null ? kes(t.mpesaCost) : '–'}</td>
+                <td className="admin-ref">{t.ref || '–'}</td>
                 <td>
                   {t.receipt || '–'}
                   {t.nameMismatch && (

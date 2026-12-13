@@ -58,16 +58,6 @@ export async function apiFile(path, fallbackName = 'download') {
   return new File([blob], name, { type: blob.type || 'application/octet-stream' });
 }
 
-/** Saves a file to the computer (browser download). */
-export function saveFile(file) {
-  const url = URL.createObjectURL(file);
-  const a = Object.assign(document.createElement('a'), { href: url, download: file.name });
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}
-
 /** Uploads one file with progress reporting. Resolves to { url, name, size, mime }. */
 export function uploadFile(file, { onProgress, name } = {}) {
   return new Promise((resolve, reject) => {

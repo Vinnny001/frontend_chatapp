@@ -77,6 +77,22 @@ export async function saveToDevice(blob, name) {
   return 'Downloads';
 }
 
+/** Opens a file just made (a statement or report) in the phone's viewer, or a new browser tab. */
+export async function openFile(blob, name) {
+  if (nativeFilesSupported()) {
+    const path = await nativeCopy(blob, name);
+    try {
+      await DeviceFiles.open({ path, mime: blob.type || '*/*' });
+    } catch (err) {
+      throw new Error(err?.code === 'NO_APP' ? 'No app on this phone can open this file. Install a PDF viewer.' : 'Couldn’t open this file.');
+    }
+    return;
+  }
+  const href = URL.createObjectURL(blob);
+  window.open(href, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(href), 120_000);
+}
+
 /** @deprecated kept for callers: on a phone shares, on the web downloads. */
 export async function saveOrShareFile(blob, name, { title } = {}) {
   if (nativeFilesSupported()) return nativeShare(blob, name, { title });

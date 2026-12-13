@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { CheckCircle2, Download, Mail, MessageCircle, Users } from 'lucide-react';
+import { CheckCircle2, Download, ExternalLink, Mail, MessageCircle, Share2, Users } from 'lucide-react';
 import Modal from '../common/Modal.jsx';
 import PinInput from './PinInput.jsx';
-import { api, apiFile, saveFile } from '../../lib/api.js';
+import { api, apiFile } from '../../lib/api.js';
+import { openFile, saveToDevice, shareFile } from '../../lib/share.js';
+import { toast } from '../../store/ui.js';
 import { useAuth } from '../../store/auth.js';
 import { useChat } from '../../store/chat.js';
 import { useWallet } from '../../store/wallet.js';
@@ -11,7 +13,7 @@ import { useWallet } from '../../store/wallet.js';
 // A transaction statement (PDF, made by the server from the ledger): the wallet's, or a group's
 // (treasurer only). It goes to the person's own chat (message yourself), the group (treasurer:
 // one shared copy for everyone, instead of each member asking the server), email (PIN needed:
-// the statement leaves the app), and on a computer it can also be saved.
+// the statement leaves the app), and saved on the phone (Downloads/ChatApp) or computer.
 
 const EMAIL_KEY = 'chatapp.statement.email';
 const nairobiDay = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' }); // YYYY-MM-DD
@@ -57,7 +59,8 @@ export default function StatementDialog({ group, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(null); // [lines]
-  const onComputer = !Capacitor.isNativePlatform();
+  const [saved, setSaved] = useState(null); // the PDF, to open or share after saving
+  const onPhone = Capacitor.isNativePlatform();
 
   function choose(p) {
     setPreset(p.id);
@@ -100,8 +103,9 @@ export default function StatementDialog({ group, onClose }) {
           lines.push('Sent to your chat (message yourself)');
         }
         if (download) {
-          saveFile(file);
-          lines.push('Saved to this computer');
+          const where = await saveToDevice(file, file.name);
+          setSaved(file);
+          lines.push(where ? `Saved to ${where}` : 'Saved');
         }
       }
       setDone(lines);
@@ -123,6 +127,16 @@ export default function StatementDialog({ group, onClose }) {
             <p key={l}>{l}</p>
           ))}
           {error && <p className="form-error">{error}</p>}
+          {saved && (
+            <div className="statement-file-actions">
+              <button className="btn btn-ghost" onClick={() => openFile(saved, saved.name).catch((e) => toast(e.message, 'error'))}>
+                <ExternalLink size={16} /> Open
+              </button>
+              <button className="btn btn-ghost" onClick={() => shareFile(saved, saved.name, { title: 'Share statement' }).catch((e) => toast(e.message, 'error'))}>
+                <Share2 size={16} /> Share
+              </button>
+            </div>
+          )}
           <button className="btn btn-primary" onClick={onClose}>
             Done
           </button>
@@ -203,16 +217,14 @@ export default function StatementDialog({ group, onClose }) {
               <input type="email" inputMode="email" autoComplete="email" value={email} placeholder="you@example.com" onChange={(e) => setEmail(e.target.value)} />
             </label>
           )}
-          {onComputer && (
-            <label className="check-row">
-              <input type="checkbox" checked={download} onChange={(e) => setDownload(e.target.checked)} />
-              <Download size={18} />
-              <span>
-                Save to this computer
-                <small>Download the PDF</small>
-              </span>
-            </label>
-          )}
+          <label className="check-row">
+            <input type="checkbox" checked={download} onChange={(e) => setDownload(e.target.checked)} />
+            <Download size={18} />
+            <span>
+              {onPhone ? 'Save to this phone' : 'Save to this computer'}
+              <small>{onPhone ? 'In Downloads/ChatApp, where your Files app finds it' : 'Download the PDF'}</small>
+            </span>
+          </label>
         </div>
         {toEmail && <PinInput value={pin} onChange={setPin} onEnter={() => make()} onFingerprint={emailOk && rangeOk ? make : undefined} fingerprintTitle="Email the statement" />}
         {error && <p className="form-error">{error}</p>}

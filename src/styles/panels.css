@@ -3990,3 +3990,9 @@ body:has(.admin-page) .modal-backdrop {
   font-weight: 400;
   font-size: 12.5px;
 }
+.statement-file-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}

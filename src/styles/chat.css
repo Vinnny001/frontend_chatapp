@@ -3270,3 +3270,33 @@ button.ring-disc:active {
 .ag-wide .admin-two .admin-field textarea {
   min-height: 120px;
 }
+/* admin → money → reports: the report just saved */
+.report-made {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+.report-made .ok {
+  color: var(--accent);
+  flex: none;
+}
+.report-made > span {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.report-made small {
+  color: var(--text-2);
+}
+.admin-ref {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
