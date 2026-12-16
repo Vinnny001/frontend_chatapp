@@ -386,17 +386,18 @@ export function RolesForm({ finance, onClose }) {
     onClose();
   });
   const others = finance.members.filter((m) => m.id !== finance.officiatingAdmin?.id);
-  const ready = (m) => (!m.optedIn ? 'Payments not on yet' : !m.verified ? 'ID not verified yet' : '');
+  // The treasurer needs a verified ID; signatories only payments on (until they verify, payouts stay within the limit).
+  const ready = (m, role) => (!m.optedIn ? 'Payments not on yet' : role === 'treasurer' && !m.verified ? 'ID not verified yet' : '');
 
   return (
     <Modal title="Treasurer and signatories" onClose={onClose} className="gm-modal">
       <div className="money-form">
         <p className="hint">
-          Each person you choose must have payments on and a verified ID (they can verify from this group’s payments screen). Members vote on each one; more than{' '}
+          Everyone you choose must have payments on. The treasurer also needs a verified ID; signatories can verify later (until they do, the group holds and pays out at most {formatKes(finance.unverifiedCap)} at a time). Members vote on each one; more than{' '}
           {Math.round((finance.request?.threshold || 0.51) * 100)}% must allow, and nobody votes for themselves.
         </p>
         <p className="gm-q">Treasurer (starts withdrawals; can’t be an admin or a signatory)</p>
-        <MemberPick members={others} value={treasurer} onChange={setTreasurer} disabled={(m) => (m.admin ? 'Admins can’t be treasurer' : signatories.includes(m.id) ? 'Already a signatory' : ready(m))} />
+        <MemberPick members={others} value={treasurer} onChange={setTreasurer} disabled={(m) => (m.admin ? 'Admins can’t be treasurer' : signatories.includes(m.id) ? 'Already a signatory' : ready(m, 'treasurer'))} />
         <p className="gm-q">
           {need} signator{need === 1 ? 'y' : 'ies'} (you’re one already, as officiating admin)
         </p>
@@ -405,7 +406,7 @@ export function RolesForm({ finance, onClose }) {
           multiple
           value={signatories}
           onChange={(v) => setSignatories(v.slice(0, need))}
-          disabled={(m) => (m.id === treasurer ? 'Chosen as treasurer' : ready(m))}
+          disabled={(m) => (m.id === treasurer ? 'Chosen as treasurer' : ready(m, 'signatory'))}
         />
         <Field label="Reason (optional)">
           <input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
@@ -796,11 +797,16 @@ export function WithdrawalForm({ finance, onClose }) {
         </Field>
         {amt > finance.limits.documentAbove && <DocPicker label="Supporting document (invoice, receipt or letter)" purpose="withdrawal" value={doc} onChange={setDoc} />}
         {sel && amt + fee > sel.balance && <p className="form-error">That’s more than {sel.title} holds.</p>}
+        {finance.payoutsLimited && (
+          <p className={amt + fee > finance.unverifiedCap ? 'form-error' : 'hint'}>
+            Not every approver is ID-verified yet, so one payout can be at most {formatKes(finance.unverifiedCap)} (including any fee).
+          </p>
+        )}
         {error && <p className="form-error">{error}</p>}
-        <button className="btn btn-primary" disabled={busy || !item || !amt || reason.trim().length < 10 || (kind === 'member' && !member) || (sel && amt + fee > sel.balance)} onClick={submit}>
+        <button className="btn btn-primary" disabled={busy || !item || !amt || reason.trim().length < 10 || (kind === 'member' && !member) || (sel && amt + fee > sel.balance) || (finance.payoutsLimited && amt + fee > finance.unverifiedCap)} onClick={submit}>
           {busy ? 'Sending…' : 'Send for approval'}
         </button>
-        <p className="hint">The officiating admin and every signatory must approve. Nothing is paid until they do.</p>
+        <p className="hint">The officiating admin and every signatory are asked at the same time and can approve in any order. It’s paid as soon as the last one approves.</p>
       </div>
     </Modal>
   );

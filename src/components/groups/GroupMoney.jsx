@@ -295,7 +295,7 @@ export function GroupMoneySheet({ conversationId, onClose }) {
                   <ShieldCheck size={18} />
                   <span>
                     <strong>Verify as officiating admin</strong>
-                    <small>{me.verified ? 'Done' : `${verifyLabel} · now or later: needed to hold more than ${formatKes(f.unverifiedCap)} and to approve withdrawals`}</small>
+                    <small>{me.verified ? 'Done' : `${verifyLabel} · now or later: needed to hold or pay out more than ${formatKes(f.unverifiedCap)}`}</small>
                   </span>
                   <ChevronRight size={16} />
                 </button>
@@ -425,7 +425,8 @@ export function GroupMoneySheet({ conversationId, onClose }) {
                   </small>
                   {w.status === 'requested' && (
                     <small>
-                      Approvals: {w.approvers.map((a) => `${a.name} ${a.decision === 'approve' ? '✓' : a.decision === 'reject' ? '✗' : '…'}`).join(', ')}
+                      Approvals, any order: {w.approvers.filter((a) => a.decision === 'approve').length} of {w.approvers.length} ·{' '}
+                      {w.approvers.map((a) => `${a.name} ${a.decision === 'approve' ? '✓' : a.decision === 'reject' ? '✗' : '…'}`).join(', ')}
                     </small>
                   )}
                 </div>

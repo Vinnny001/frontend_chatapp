@@ -258,7 +258,7 @@ function SettingsDialog({ current, onClose }) {
       </div>
 
       <h4>Groups not yet verified</h4>
-      <p className="hint">A group can turn payments on before its officiating admin verifies their ID. Until the officiating admin, treasurer and every signatory are chosen and ID-verified, its pot (all its harambees, chamas and bills together) can hold at most this much. Withdrawals need the officiating admin verified.</p>
+      <p className="hint">A group can turn payments on before its officiating admin verifies their ID. Until the officiating admin, treasurer and every signatory are chosen and ID-verified, its pot (all its harambees, chamas and bills together) can hold at most this much, and approvers who aren’t verified yet can approve payouts up to this much. The treasurer always needs a verified ID.</p>
       {field('groupUnverifiedCap', 'Most an unverified group can hold (KES)')}
 
       <h4>Statements</h4>
