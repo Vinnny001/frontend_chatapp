@@ -6,6 +6,7 @@ import SidePanel from '../sidebar/SidePanel.jsx';
 import OptInFlow from './OptInFlow.jsx';
 import LegalPage, { LEGAL_TITLES } from './LegalPage.jsx';
 import StatementDialog from './StatementDialog.jsx';
+import LeftGroups from '../groups/LeftGroups.jsx';
 import { ChangePinDialog, DestinationDialog, FingerprintDialog, TopUpDialog, WithdrawDialog } from './MoneyDialogs.jsx';
 import { biometricStatus, disableBiometric, localKeyId } from '../../lib/biometric.js';
 import { useAuth } from '../../store/auth.js';
@@ -105,6 +106,7 @@ export default function WalletPanel() {
             <button className="btn btn-primary" onClick={() => setView('optin')}>
               Turn on payments
             </button>
+            <LeftGroups />
           </div>
         )}
       </SidePanel>
@@ -177,6 +179,8 @@ export default function WalletPanel() {
           </span>
           <ChevronRight size={18} />
         </button>
+
+        <LeftGroups />
 
         <h3 className="section-label">Security and settings</h3>
         <div className="settings-group wallet-settings">

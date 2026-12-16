@@ -163,7 +163,17 @@ function GroupReview({ groupId, onClose, openUser }) {
   const [d, setD] = useState(null);
   const [busy, setBusy] = useState(false);
   const [dispute, setDispute] = useState(null);
+  const [sending, setSending] = useState(null); // send as ChatApp
   const load = useCallback(() => api(`/api/admin/groups/finance/${groupId}`).then(setD, (e) => toast(e.message, 'error')), [groupId]);
+  /** The ChatApp account joins (or leaves) the group of a dispute. */
+  const chatapp = async (x, leave) => {
+    try {
+      const r = await api(`/api/admin/groups/disputes/${x.id}/chatapp`, { method: 'POST', body: { leave } });
+      toast(r.joined ? 'ChatApp is in the group. Sign in as ChatApp to talk there, or use Send as ChatApp.' : 'ChatApp left the group');
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  };
   useEffect(() => {
     load();
   }, [load]);
@@ -348,17 +358,57 @@ function GroupReview({ groupId, onClose, openUser }) {
                     ))}
                   </div>
                 )}
+                {x.about && (
+                  <p className="admin-muted">
+                    About: {x.about.name}
+                    {x.about.role ? ` (${x.about.role === 'lead' ? 'admin in charge' : x.about.role})` : ''}
+                    {x.about.leaveGroup ? ' · would leave the group' : ''}
+                  </p>
+                )}
+                {x.dueAt && ['open', 'needs_info'].includes(x.status) && <p className="admin-warn">Decide by {formatListTime(x.dueAt)} or it’s dropped (the removal stands).</p>}
+                {x.responses?.map((rsp, n) => (
+                  <div key={n} className="ag-response">
+                    <p>
+                      <strong>{rsp.user?.name}</strong> · {formatListTime(rsp.at)}: {rsp.text}
+                    </p>
+                    {rsp.documents.length > 0 && (
+                      <div className="ag-docs">
+                        {rsp.documents.map((id, k) => (
+                          <SecureDoc key={id} id={id} label={`${rsp.user?.name}: document ${k + 1}`} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
                 {x.resolution && <p className="admin-muted">Decision: {x.resolution.outcome} · {x.resolution.note}</p>}
-                {['open', 'needs_info'].includes(x.status) && (
-                  <button className="btn btn-primary" onClick={() => setDispute(x)}>
-                    Decide
-                  </button>
+                {['open', 'needs_info', 'member_vote'].includes(x.status) && (
+                  <div className="admin-user-actions">
+                    {['open', 'needs_info'].includes(x.status) && (
+                      <button className="btn btn-primary" onClick={() => setDispute(x)}>
+                        Decide
+                      </button>
+                    )}
+                    <button className="btn btn-ghost" onClick={() => chatapp(x, false)}>
+                      Bring ChatApp into the group
+                    </button>
+                    <button className="btn btn-ghost" onClick={() => setSending({ dispute: x })}>
+                      Send as ChatApp…
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
           </>
         )}
       </div>
+      {sending && (
+        <SendAsChatApp
+          groupId={d.group.id}
+          groupName={d.group.name}
+          people={[...d.group.members, ...(sending.dispute?.about && !d.group.members.some((m) => m.id === sending.dispute.about.id) ? [{ ...sending.dispute.about, left: true }] : [])]}
+          onClose={() => setSending(null)}
+        />
+      )}
       {dispute && (
         <DisputeDecision
           dispute={dispute}
@@ -392,12 +442,19 @@ function DisputeDecision({ dispute, members, onClose }) {
       setBusy(false);
     }
   }
+  const system = ['role_exit', 'role_removal', 'admin_exit', 'member_removal'].includes(dispute.type);
+  const resolveMeans = {
+    role_exit: 'Approve: they stop being ' + (dispute.about?.role || 'in the role') + (dispute.about?.leaveGroup ? ' and leave the group' : ''),
+    role_removal: 'Approve: they stop being ' + (dispute.about?.role || 'in the role') + (dispute.about?.leaveGroup ? ' and are removed from the group' : ''),
+    admin_exit: 'Approve: they leave the group (the acting admin stays in charge)',
+    member_removal: 'Uphold the removal, or add them back with the action below',
+  }[dispute.type];
   return (
     <Modal title={`Dispute: ${dispute.typeLabel}`} onClose={() => onClose(false)}>
       <div className="money-form">
         {[
-          ['dismiss', 'Dismiss', 'Nothing changes; the freeze lifts'],
-          ['resolve', 'Resolve', 'Optionally with an action below'],
+          ['dismiss', system ? 'Dismiss (refuse)' : 'Dismiss', system ? (dispute.type === 'member_removal' ? 'The removal stands' : 'Nothing changes: they keep their role (or stay in the group)') : 'Nothing changes; the freeze lifts'],
+          ['resolve', system ? 'Resolve (approve)' : 'Resolve', system ? resolveMeans : 'Optionally with an action below'],
           ['vote', 'Ask members to vote', 'On the action below (75% for a new officiating admin, the group threshold for roles)'],
           ['more_info', 'Ask for more information', 'The freeze stays'],
         ].map(([k, l, sub]) => (
@@ -415,8 +472,16 @@ function DisputeDecision({ dispute, members, onClose }) {
               <span>Action</span>
               <select value={action} onChange={(e) => setAction(e.target.value)}>
                 <option value="">None</option>
-                <option value="change_admin">Hand the officiating role to…</option>
-                <option value="remove_roles">Remove the treasurer and signatories</option>
+                {dispute.type === 'member_removal' ? (
+                  <option value="reinstate">Add {dispute.about?.name || 'them'} back to the group</option>
+                ) : (
+                  !system && (
+                    <>
+                      <option value="change_admin">Hand the officiating role to…</option>
+                      <option value="remove_roles">Remove the treasurer and signatories</option>
+                    </>
+                  )
+                )}
               </select>
             </label>
             {action === 'change_admin' && (
@@ -453,9 +518,98 @@ function DisputeDecision({ dispute, members, onClose }) {
   );
 }
 
+/**
+ * A message or a poll from ChatApp, to the group or to one person (members, or the person a
+ * dispute is about even after they left). People see it comes from the official ChatApp account.
+ */
+export function SendAsChatApp({ groupId, groupName, people = [], onClose }) {
+  const [to, setTo] = useState(groupId ? 'group' : people[0]?.id || '');
+  const [kind, setKind] = useState('text');
+  const [words, setWords] = useState('');
+  const [question, setQuestion] = useState('');
+  const [options, setOptions] = useState(['', '']);
+  const [multiple, setMultiple] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function send() {
+    setBusy(true);
+    try {
+      await api('/api/admin/groups/chatapp/send', {
+        method: 'POST',
+        body: { ...(to === 'group' ? { group: groupId } : { user: to }), ...(kind === 'poll' ? { poll: { question, options: options.filter((o) => o.trim()), multiple } } : { text: words }) },
+      });
+      toast(kind === 'poll' ? 'Poll posted as ChatApp' : 'Sent as ChatApp');
+      onClose();
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const ready = kind === 'poll' ? question.trim().length >= 3 && options.filter((o) => o.trim()).length >= 2 && to === 'group' : words.trim().length > 0;
+  return (
+    <Modal title="Send as ChatApp" onClose={onClose}>
+      <div className="money-form">
+        <p className="hint">It comes from the official ChatApp account (with its badge). In a group, the ChatApp account joins first if it isn’t there. These messages aren’t end-to-end encrypted, like group payment cards.</p>
+        <label className="admin-field">
+          <span>To</span>
+          <select value={to} onChange={(e) => setTo(e.target.value)}>
+            {groupId && <option value="group">The group: {groupName}</option>}
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+                {p.left ? ' (no longer in the group)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="segmented">
+          {[
+            ['text', 'Message'],
+            ['poll', 'Poll (group only)'],
+          ].map(([k, l]) => (
+            <button key={k} type="button" className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+        {kind === 'text' ? (
+          <label className="admin-field">
+            <span>Message</span>
+            <textarea rows={5} maxLength={4000} value={words} onChange={(e) => setWords(e.target.value)} />
+          </label>
+        ) : (
+          <>
+            <label className="admin-field">
+              <span>Question</span>
+              <input maxLength={300} value={question} onChange={(e) => setQuestion(e.target.value)} />
+            </label>
+            {options.map((o, i) => (
+              <input key={i} maxLength={100} placeholder={`Option ${i + 1}`} value={o} onChange={(e) => setOptions((l) => l.map((x, k) => (k === i ? e.target.value : x)))} />
+            ))}
+            {options.length < 12 && (
+              <button type="button" className="link-btn" onClick={() => setOptions((l) => [...l, ''])}>
+                Add an option
+              </button>
+            )}
+            <label className="optin-consent">
+              <input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} />
+              <span>Allow more than one answer</span>
+            </label>
+            {to !== 'group' && <p className="form-error">Polls go to the group.</p>}
+          </>
+        )}
+        <button className="btn btn-primary" disabled={busy || !ready} onClick={send}>
+          {busy ? 'Sending…' : 'Send as ChatApp'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 /** Any group: who's in it, its settings and activity, and (if it has payments) its money record. */
 function GroupInfo({ groupId, onClose, openUser, openFinance }) {
   const [d, setD] = useState(null);
+  const [sending, setSending] = useState(false);
   useEffect(() => {
     api(`/api/admin/groups/info/${groupId}`).then(setD, (e) => toast(e.message, 'error'));
   }, [groupId]);
@@ -471,6 +625,12 @@ function GroupInfo({ groupId, onClose, openUser, openFinance }) {
   return (
     <Modal title={g.name} onClose={onClose} className="gm-modal ag-wide">
       <div className="ag-detail">
+        <div className="admin-user-actions">
+          <button className="btn btn-ghost" onClick={() => setSending(true)}>
+            Send as ChatApp…
+          </button>
+        </div>
+        {sending && <SendAsChatApp groupId={g.id} groupName={g.name} people={g.members} onClose={() => setSending(false)} />}
         {g.description && <p>{g.description}</p>}
         <dl className="ag-dl">
           <dt>Created</dt>

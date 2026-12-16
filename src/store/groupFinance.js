@@ -59,6 +59,15 @@ export const useGroupFinance = create((set, get) => ({
   terminate: (itemId, body) => post(`/api/group-finance/items/${itemId}/terminate`, body),
   decideWithdrawal: (id, decision, pin) => post(`/api/group-finance/withdrawals/${id}/decide`, { decision, pin }),
   decideHistory: (id, approve) => post(`/api/group-finance/history-requests/${id}/decide`, { approve }),
+  // money roles changing hands (membership.js)
+  stepDownToActing: (id) => post(`/api/group-finance/groups/${id}/lead/step-down`, {}),
+  proposeHandover: (id, to) => post(`/api/group-finance/groups/${id}/handover`, { to }),
+  respondHandover: (id, accept) => post(`/api/group-finance/groups/${id}/handover/respond`, { accept }),
+  requestLeadExit: (id, body) => post(`/api/group-finance/groups/${id}/lead/exit`, body),
+  requestRoleExit: (id, body) => post(`/api/group-finance/groups/${id}/roles/step-down`, body),
+  requestRoleRemoval: (id, body) => post(`/api/group-finance/groups/${id}/roles/remove`, body),
+  respondToDispute: (disputeId, body) => post(`/api/group-finance/disputes/${disputeId}/respond`, body),
+  loadDepartures: () => api('/api/group-finance/departures'),
 
   /** "group-finance:update": something changed in a group; reload it if it's on screen. */
   onUpdate(p) {

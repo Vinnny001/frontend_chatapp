@@ -124,4 +124,61 @@ export const FAQ = [
       },
     ],
   },
+  {
+    topic: 'Group payments: roles, leaving and disputes',
+    items: [
+      {
+        q: 'Who is the acting admin, and who is the officiating admin?',
+        a: 'Every group with payments has one admin in charge. Until the ChatApp team approves the group’s payments they’re the acting admin (the group’s creator to start with); once payments are approved they become the officiating admin. They start harambees, chamas and bill splits, propose the treasurer and signatories, and approve every withdrawal.',
+      },
+      {
+        q: 'How do I hand the admin role to someone else?',
+        a: 'Only another group admin can take over (make them an admin first in Group info). An officiating admin first taps “Step down to acting admin” in Group payments, then “Hand over to another admin”. Every other group admin, the new one included, must accept within 72 hours. Until then you stay in charge.',
+      },
+      {
+        q: 'Why can’t I leave the group?',
+        a: 'In a group with payments: the admin in charge, the treasurer and signatories can’t simply leave (or be removed), so the group is never left without someone to approve its money. Nobody can leave or be removed while a dispute is open, or while they’re in an active chama. The app tells you which applies.',
+      },
+      {
+        q: 'I’m the admin in charge and want to leave',
+        a: 'Hand over to another admin; once they all accept you can leave like anyone. Or use “Ask to leave the group” with your reason (and a document if you have one): the longest-serving other admin becomes acting admin at once, it goes to the ChatApp team, and you leave once they agree. If you’re the only admin, make someone else an admin first.',
+      },
+      {
+        q: 'I’m the treasurer or a signatory and want to stop',
+        a: 'In Group payments tap “Step down”, give your reason and add a document if you can. Tick “Also leave the group” if you want to leave too. It becomes a dispute: withdrawals pause until the ChatApp team decides. Then members vote in a replacement. A group always needs a treasurer and at least one signatory to pay money out.',
+      },
+      {
+        q: 'Can the admin remove a treasurer or signatory?',
+        a: 'Only through “Remove a treasurer or signatory” in Group payments, with a reason (and evidence if possible). The person can add their side, and the ChatApp team decides. They can’t be removed from the group chat directly.',
+      },
+      {
+        q: 'What happens to my money if I leave a group?',
+        a: 'Money you paid in stays with the group; refunds of ended harambees, chamas or bills still go to your wallet. Before leaving you tick a box to confirm (and can add a note). For 72 hours after leaving you can still raise a dispute about the group’s money: Wallet → Groups you left.',
+      },
+      {
+        q: 'What happens when a member is removed?',
+        a: 'The admin must give a reason. A dispute opens automatically and the removed member can add their side from Wallet → Groups you left. The ChatApp team decides within 5 days (weekends count): they can add the person back. If it isn’t decided in 5 days it’s dropped and the removal stands. While it’s open, withdrawals pause and nobody else can leave or be removed.',
+      },
+      {
+        q: 'Someone left without paying their bill share',
+        a: 'Their unpaid share moves to the bill’s shared balance. Anyone in the group can pay towards it (“Pay towards the shared balance”), any amount up to what’s left. The bill is complete once every share and the shared balance are paid.',
+      },
+      {
+        q: 'Are chama payouts automatic?',
+        a: 'No. When everyone has paid a round, the treasurer asks to pay that round’s member, and the admin in charge and every signatory approve. Nothing leaves the pot until they do.',
+      },
+      {
+        q: 'Why can my group only hold KES 10,000?',
+        a: 'Until the admin in charge, the treasurer and every signatory are chosen and ID-verified, a group can hold a limited amount (KES 10,000 unless ChatApp sets otherwise), and approvers who aren’t verified yet can approve payouts only up to that. Verifying IDs lifts the limit. The treasurer always needs a verified ID.',
+      },
+      {
+        q: 'Do approvers have to approve in a particular order?',
+        a: 'No. The admin in charge and every signatory are asked at the same time and can approve in any order. The money goes as soon as the last one approves; one rejection cancels the request.',
+      },
+      {
+        q: 'Is a message from “ChatApp” real?',
+        a: 'The ChatApp team’s account always shows a blue badge next to its name. It may join a group with a dispute, message the people involved, or post a poll to help resolve it. It never asks for your PIN or password: never share them with anyone.',
+      },
+    ],
+  },
 ];

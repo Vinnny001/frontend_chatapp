@@ -7,6 +7,7 @@ import { toast, useUI } from '../../store/ui.js';
 import StatementDialog from '../wallet/StatementDialog.jsx';
 import { useChat } from '../../store/chat.js';
 import { ContributeDialog, DecideDialog, DisputeForm, FinanceRequestForm, ItemForm, RolesForm, TerminateDialog, VerificationForm, WithdrawalForm } from './GroupForms.jsx';
+import { HandoverDialog, LeadExitDialog, RespondDisputeDialog, RoleRemovalDialog, StepDownDialog } from './RoleForms.jsx';
 
 // Group payments in a group chat (spec 6 to 13): the sheet behind the gold KES button, the vote
 // popup, the bar at the top of the chat, and the Changa cards in the message list.
@@ -37,6 +38,8 @@ function itemAction(i) {
   if (i.type === 'harambee') return { label: 'Contribute', run: 'pay' };
   if (i.type === 'chama' && i.iAmMember && !i.iPaidThisRound) return { label: 'Pay', run: 'pay' };
   if (i.type === 'bill' && i.iOwe) return { label: 'Pay your share', run: 'pay' };
+  // Unpaid shares of people who left: anyone in the group can pay towards them.
+  if (i.type === 'bill' && i.openBalance > 0) return { label: 'Pay towards the shared balance', run: 'payShared' };
   return null;
 }
 
@@ -104,6 +107,7 @@ function ItemCard({ finance, item: i, onAction, open, onToggle }) {
             </ul>
           )}
           {i.rounding > 0 && <p className="hint">Shares were rounded up: {formatKes(i.rounding)} extra in total.</p>}
+          {i.openBalance > 0 && <p className="hint">Shared balance: {formatKes(i.openBalance)}, unpaid shares of people who left. Anyone in the group can pay towards it.</p>}
         </div>
       )}
       {(action || canEnd) && (
@@ -192,6 +196,16 @@ export function GroupMoneySheet({ conversationId, onClose }) {
     setDialog(null);
     gf().load(conversationId).catch(() => {});
   };
+  /** A one-tap action (step down, accept a handover...): run it, say so, reload. */
+  const act = async (fn, done) => {
+    try {
+      await fn();
+      if (done) toast(done);
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+    gf().load(conversationId).catch(() => {});
+  };
   const onItemAction = async (run, item) => {
     if (run === 'accept') {
       try {
@@ -202,7 +216,7 @@ export function GroupMoneySheet({ conversationId, onClose }) {
       }
       return;
     }
-    setDialog({ kind: run === 'pay' ? 'contribute' : 'terminate', item });
+    setDialog({ kind: run === 'pay' || run === 'payShared' ? 'contribute' : 'terminate', item: run === 'payShared' ? { ...item, sharedMode: true } : item });
   };
   const live = f.items.filter((i) => ['pending', 'active'].includes(i.status));
   const past = f.items.filter((i) => !['pending', 'active'].includes(i.status));
@@ -235,7 +249,7 @@ export function GroupMoneySheet({ conversationId, onClose }) {
 
         <div className="gm-roles">
           <span>
-            <BadgeCheck size={15} /> Officiating admin: <strong>{f.officiatingAdmin?.name || 'none'}</strong>
+            <BadgeCheck size={15} /> {f.leadTitle === 'acting' ? 'Acting admin' : 'Officiating admin'}: <strong>{f.officiatingAdmin?.name || 'none'}</strong>
           </span>
           {f.treasurer && (
             <span>
@@ -249,10 +263,64 @@ export function GroupMoneySheet({ conversationId, onClose }) {
           )}
           {f.proposal && (
             <span className="hint">
-              Proposed: {f.proposal.treasurer.name} (treasurer), {f.proposal.signatories.map((s) => s.name).join(', ')} (signatory) · voting
+              Proposed: {[f.proposal.treasurer && `${f.proposal.treasurer.name} (treasurer)`, f.proposal.signatories.length && `${f.proposal.signatories.map((s) => s.name).join(', ')} (signatory)`].filter(Boolean).join(', ')} · voting
             </span>
           )}
         </div>
+
+        {f.handover && (
+          <div className="gm-limit gm-handover">
+            <p>
+              <Users size={16} /> {f.handover.by.name} proposed {f.handover.to.name} to take over as the admin in charge. Every other admin must accept:{' '}
+              {f.handover.needed.map((n) => `${n.name} ${n.accepted ? '✓' : '…'}`).join(', ')}.
+            </p>
+            {f.handover.canAccept && (
+              <div className="gm-vote-btns">
+                <button className="btn btn-ghost" onClick={() => act(() => gf().respondHandover(conversationId, false), 'Declined')}>
+                  Decline
+                </button>
+                <button className="btn btn-primary" onClick={() => act(() => gf().respondHandover(conversationId, true), 'Accepted')}>
+                  Accept
+                </button>
+              </div>
+            )}
+            {f.handover.by.id === me.id && (
+              <button className="btn btn-ghost" onClick={() => act(() => gf().respondHandover(conversationId, false), 'Handover cancelled')}>
+                Cancel the handover
+              </button>
+            )}
+          </div>
+        )}
+        {f.state !== 'off' && (me.isOfficiating || me.role) && (
+          <div className="gm-myrole">
+            {me.exitPending && <p className="hint">Your request is with the ChatApp team. You’ll see their decision here.</p>}
+            {me.isOfficiating && f.leadTitle === 'officiating' && (
+              <button className="link-btn" onClick={() => window.confirm('Step down to acting admin? You stay in charge until another admin takes over (they must all accept).') && act(() => gf().stepDownToActing(conversationId), 'You’re now the acting admin')}>
+                Step down to acting admin
+              </button>
+            )}
+            {me.isOfficiating && f.leadTitle === 'acting' && !f.handover && (
+              <button className="link-btn" onClick={() => setDialog({ kind: 'handover' })}>
+                Hand over to another admin
+              </button>
+            )}
+            {me.isOfficiating && (f.treasurer || f.signatories.length > 0) && (
+              <button className="link-btn" onClick={() => setDialog({ kind: 'removeRole' })}>
+                Remove a treasurer or signatory
+              </button>
+            )}
+            {me.isOfficiating && (
+              <button className="link-btn danger" onClick={() => setDialog({ kind: 'leadExit' })}>
+                Ask to leave the group
+              </button>
+            )}
+            {(me.role === 'treasurer' || me.role === 'signatory') && !me.exitPending && (
+              <button className="link-btn danger" onClick={() => setDialog({ kind: 'stepDown' })}>
+                Step down as {me.role}
+              </button>
+            )}
+          </div>
+        )}
 
         {f.limit?.limited && (
           <div className="gm-limit">
@@ -360,9 +428,9 @@ export function GroupMoneySheet({ conversationId, onClose }) {
                 </button>
               </>
             )}
-            {me.isOfficiating && f.state === 'active_locked' && f.rolesState === 'none' && (
+            {me.isOfficiating && f.rolesState !== 'voting' && (!f.treasurer || f.signatories.length < (f.request?.signatories || 2) - 1) && (
               <button className="btn btn-ghost" onClick={() => setDialog({ kind: 'roles' })}>
-                <Users size={15} /> Appoint treasurer and signatories
+                <Users size={15} /> {f.treasurer || f.signatories.length ? 'Fill the empty roles' : 'Appoint treasurer and signatories'}
               </button>
             )}
             {me.role === 'treasurer' && (
@@ -500,9 +568,22 @@ export function GroupMoneySheet({ conversationId, onClose }) {
                   <strong>{d.typeLabel}</strong>
                   <small>
                     {{ open: 'Under review', needs_info: 'More information requested', member_vote: 'Members are voting', resolved: 'Resolved', dismissed: 'Dismissed' }[d.status]} · {when(d.createdAt)}
-                    {d.mine ? ' · raised by you' : ''}
+                    {d.mine ? ' · raised by you' : d.raisedBy ? ` · by ${d.raisedBy.name}` : ''}
+                    {d.about ? ` · about ${d.about.name}` : ''}
+                    {d.dueAt && ['open', 'needs_info'].includes(d.status) ? ` · decided by ${new Date(d.dueAt).toLocaleDateString()} or dropped` : ''}
                     {d.resolution?.note ? ` · ${d.resolution.note}` : ''}
                   </small>
+                  {d.description && <small>“{d.description}”</small>}
+                  {d.responses.map((x, i) => (
+                    <small key={i}>
+                      {x.user?.name}: “{x.text}”{x.documents ? ` · ${x.documents} document${x.documents === 1 ? '' : 's'}` : ''}
+                    </small>
+                  ))}
+                  {d.canRespond && (
+                    <button className="link-btn" onClick={() => setDialog({ kind: 'respond', dispute: d })}>
+                      Add your side
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -540,6 +621,11 @@ export function GroupMoneySheet({ conversationId, onClose }) {
       {dialog?.kind === 'withdraw' && <WithdrawalForm finance={f} onClose={close} />}
       {dialog?.kind === 'decide' && <DecideDialog withdrawal={dialog.withdrawal} decision={dialog.decision} onClose={close} />}
       {dialog?.kind === 'dispute' && <DisputeForm finance={f} onClose={close} />}
+      {dialog?.kind === 'stepDown' && <StepDownDialog finance={f} onClose={close} />}
+      {dialog?.kind === 'removeRole' && <RoleRemovalDialog finance={f} onClose={close} />}
+      {dialog?.kind === 'handover' && <HandoverDialog finance={f} onClose={close} />}
+      {dialog?.kind === 'leadExit' && <LeadExitDialog finance={f} onClose={close} />}
+      {dialog?.kind === 'respond' && <RespondDisputeDialog dispute={dialog.dispute} conversationId={conversationId} onClose={close} />}
       {dialog?.kind === 'statement' && <StatementDialog group={{ id: conversationId, name: useChat.getState().conversations[conversationId]?.name }} onClose={close} />}
     </Modal>
   );

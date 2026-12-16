@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AdminSupport from "./AdminSupport.jsx";
 import AdminMoney from "./AdminMoney.jsx";
-import AdminGroups from "./AdminGroups.jsx";
+import AdminGroups, { SendAsChatApp } from "./AdminGroups.jsx";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft,
@@ -1197,6 +1197,9 @@ function UserDetail({ userId, onClose, openReport }) {
               >
                 <Send size={16} /> Message
               </button>
+              <button className="btn btn-ghost" onClick={() => setDialog("chatapp")} title="A chat message from the official ChatApp account">
+                <Send size={16} /> Chat as ChatApp
+              </button>
               {u.status === "active" ? (
                 <>
                   <button
@@ -1375,6 +1378,7 @@ function UserDetail({ userId, onClose, openReport }) {
           </section>
         </div>
       )}
+      {dialog === "chatapp" && <SendAsChatApp people={[{ id: u.id, name: u.name }]} onClose={() => setDialog(null)} />}
       {dialog === "message" && (
         <MessageDialog
           user={u}

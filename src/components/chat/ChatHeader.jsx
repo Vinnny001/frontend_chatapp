@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, BarChart3, Bell, BellOff, Eraser, Info, MoreVertical, Phone, Search, Timer, Video, X } from 'lucide-react';
 import Avatar from '../common/Avatar.jsx';
+import OfficialBadge from '../common/OfficialBadge.jsx';
 import Menu from '../common/Menu.jsx';
 import { formatLastSeen } from '../../lib/format.js';
 import { useAuth } from '../../store/auth.js';
@@ -64,6 +65,7 @@ export default function ChatHeader({ conv }) {
         <span className="chat-header-text">
           <span className="chat-title">
             {title}
+            {conv.type === 'direct' && peerOf(conv, me)?.official && <OfficialBadge />}
             {conv.disappearingSeconds > 0 && <Timer size={14} className="muted-icon" aria-label="Disappearing messages on" />}
           </span>
           <span className={`chat-subtitle ${subtitle.live ? 'live' : ''}`}>{subtitle.text}</span>

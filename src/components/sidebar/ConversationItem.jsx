@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Archive, ArchiveRestore, BellOff, Bell, CheckCheck, ChevronDown, MailOpen, Pin, PinOff } from 'lucide-react';
 import Avatar from '../common/Avatar.jsx';
+import OfficialBadge from '../common/OfficialBadge.jsx';
 import Ticks from '../common/Ticks.jsx';
 import Menu, { useContextMenu } from '../common/Menu.jsx';
 import { formatListTime } from '../../lib/format.js';
@@ -92,7 +93,10 @@ function ConversationItem({ conv, me, active }) {
         />
         <div className="conv-body">
           <div className="conv-top">
-            <span className="conv-title">{title}</span>
+            <span className="conv-title">
+              {title}
+              {conv.type === 'direct' && peerOf(conv, me)?.official && <OfficialBadge size={14} />}
+            </span>
             <span className="conv-time">{formatListTime(last?.createdAt || conv.lastMessageAt)}</span>
           </div>
           <div className="conv-bottom">

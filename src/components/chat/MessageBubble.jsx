@@ -41,6 +41,7 @@ import VoicePlayer from './VoicePlayer.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import MessageInfo from './MessageInfo.jsx';
 import Avatar from '../common/Avatar.jsx';
+import OfficialBadge from '../common/OfficialBadge.jsx';
 import Modal from '../common/Modal.jsx';
 import { useAuth } from '../../store/auth.js';
 import { QUICK_REACTIONS } from '../../lib/emoji.js';
@@ -888,7 +889,7 @@ function MessageBubble({ msg, conv, me, grouped, flash }) {
         <div
           className={`bubble ${emojiOnly ? 'emoji-only' : ''} ${hasMedia && !special && !msg.text && msg.type !== 'file' && msg.type !== 'voice' ? 'media-only' : ''} ${msg.type === 'poll' ? 'poll-bubble' : ''} ${msg.type === 'contact' && !deleted ? 'contact-bubble' : ''}`}
         >
-          {!grouped && sender && <div className="sender-name" style={{ color: `hsl(${[...sender.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 360} 60% 45%)` }}>{sender.name}</div>}
+          {!grouped && sender && <div className="sender-name" style={{ color: `hsl(${[...sender.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 360} 60% 45%)` }}>{sender.name}{sender.official && <OfficialBadge size={13} />}</div>}
           {msg.forwarded && !deleted && (
             <div className="forwarded">
               <Forward size={13} /> Forwarded

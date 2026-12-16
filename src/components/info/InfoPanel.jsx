@@ -25,6 +25,7 @@ import { chatAvatarUrl, conversationTitle, groupsInCommon, isSelfChat, peerOf, u
 import { chatKeptOffline, toast, useUI } from '../../store/ui.js';
 import { canSaveToPhone, contactSource, handleOf, knownPhone, removeContact, saveContact, saveToPhone, usePeople } from '../../store/people.js';
 import { canReadContacts } from '../../lib/contacts.js';
+import { LeaveGroupDialog, RemoveMemberDialog } from '../groups/RoleForms.jsx';
 
 const DISAPPEARING = [
   { value: 0, label: 'Off' },
@@ -231,6 +232,7 @@ function AddMembersModal({ conv, onClose }) {
 
 function MemberRow({ member, conv, me, amAdmin }) {
   const [menu, setMenu] = useState(null);
+  const [removing, setRemoving] = useState(false); // a group with payments: reason + dispute
   const online = useChat(isOnlineSelector(member.id));
   const openDirect = useChat((s) => s.openDirect);
   const isMe = member.id === me;
@@ -261,7 +263,7 @@ function MemberRow({ member, conv, me, amAdmin }) {
       danger: true,
       onClick: () =>
         window.confirm(`Remove ${member.name} from the group?`) &&
-        call(() => api(`/api/conversations/${conv.id}/members/${member.id}`, { method: 'DELETE' })),
+        api(`/api/conversations/${conv.id}/members/${member.id}`, { method: 'DELETE' }).catch((e) => (e.code === 'removal_reason' ? setRemoving(true) : toast(e.message, 'error'))),
     },
   ].filter(Boolean);
 
@@ -286,6 +288,7 @@ function MemberRow({ member, conv, me, amAdmin }) {
         </button>
       )}
       {menu && <Menu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />}
+      {removing && <RemoveMemberDialog conv={conv} member={member} onClose={() => setRemoving(false)} />}
     </div>
   );
 }
@@ -429,6 +432,7 @@ function InfoContent({ conv }) {
   const setInfoOpen = useUI((s) => s.setInfoOpen);
   const startCall = useCall((s) => s.startCall);
   const [adding, setAdding] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [inviting, setInviting] = useState(false);
   const closeInvite = useCallback(() => setInviting(false), []);
   const [editingDesc, setEditingDesc] = useState(false);
@@ -467,7 +471,10 @@ function InfoContent({ conv }) {
       await api(`/api/conversations/${conv.id}/members/${me}`, { method: 'DELETE' });
       useChat.getState().removeConversation(conv.id);
     } catch (e) {
-      toast(e.message, 'error');
+      // A group with payments: the checkbox (and an optional note) first. Money roles, open
+      // disputes and chamas: the server says why not.
+      if (e.code === 'leave_agree') setLeaving(true);
+      else toast(e.message, 'error');
     }
   }
 
@@ -692,6 +699,7 @@ function InfoContent({ conv }) {
       </section>
 
       {adding && <AddMembersModal conv={conv} onClose={() => setAdding(false)} />}
+      {leaving && <LeaveGroupDialog conv={conv} me={me} onClose={() => setLeaving(false)} onLeft={() => useChat.getState().removeConversation(conv.id)} />}
       {inviting && <InviteLinkDialog conv={conv} onClose={closeInvite} />}
       {reviewing && <JoinRequests conv={conv} onClose={() => setReviewing(false)} />}
       {exporting && <ExportDialog conv={conv} onClose={() => setExporting(false)} />}

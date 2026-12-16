@@ -12,7 +12,7 @@ import { toast, useUI } from '../../store/ui.js';
 const toInt = (v) => Math.floor(Number(String(v).replace(/[^\d]/g, '')) || 0);
 const gf = () => useGroupFinance.getState();
 
-function useAction(onDone) {
+export function useAction(onDone) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const run = async (fn) => {
@@ -32,7 +32,7 @@ function useAction(onDone) {
   return { busy, error, setError, run };
 }
 
-function Field({ label, children, hint }) {
+export function Field({ label, children, hint }) {
   return (
     <label className="admin-field">
       <span>{label}</span>
@@ -43,7 +43,7 @@ function Field({ label, children, hint }) {
 }
 
 /** Pick a member from the group (radio list). */
-function MemberPick({ members, value, onChange, multiple = false, disabled = () => false, note = () => '' }) {
+export function MemberPick({ members, value, onChange, multiple = false, disabled = () => false, note = () => '' }) {
   const on = (id) => (multiple ? value.includes(id) : value === id);
   return (
     <div className="gm-picklist">
@@ -66,7 +66,7 @@ function MemberPick({ members, value, onChange, multiple = false, disabled = () 
 }
 
 /** A private file (ID photo, selfie, document). Uploaded encrypted; never a public link. */
-function DocPicker({ label, purpose, value, onChange, capture, accept = 'image/jpeg,image/png,image/webp,application/pdf' }) {
+export function DocPicker({ label, purpose, value, onChange, capture, accept = 'image/jpeg,image/png,image/webp,application/pdf' }) {
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -380,7 +380,10 @@ export function RolesForm({ finance, onClose }) {
   const [treasurer, setTreasurer] = useState('');
   const [signatories, setSignatories] = useState([]);
   const [reason, setReason] = useState('');
-  const need = (finance.request?.signatories || 2) - 1;
+  // Only the empty places: the first time all of them; later whoever stepped down or was removed.
+  const needTreasurer = !finance.treasurer;
+  const need = Math.max(0, (finance.request?.signatories || 2) - 1 - finance.signatories.length);
+  const holds = (m) => m.id === finance.treasurer?.id || finance.signatories.some((x) => x.id === m.id);
   const { busy, error, run } = useAction(() => {
     toast('Members can now vote on each one');
     onClose();
@@ -396,23 +399,29 @@ export function RolesForm({ finance, onClose }) {
           Everyone you choose must have payments on. The treasurer also needs a verified ID; signatories can verify later (until they do, the group holds and pays out at most {formatKes(finance.unverifiedCap)} at a time). Members vote on each one; more than{' '}
           {Math.round((finance.request?.threshold || 0.51) * 100)}% must allow, and nobody votes for themselves.
         </p>
-        <p className="gm-q">Treasurer (starts withdrawals; can’t be an admin or a signatory)</p>
-        <MemberPick members={others} value={treasurer} onChange={setTreasurer} disabled={(m) => (m.admin ? 'Admins can’t be treasurer' : signatories.includes(m.id) ? 'Already a signatory' : ready(m, 'treasurer'))} />
-        <p className="gm-q">
-          {need} signator{need === 1 ? 'y' : 'ies'} (you’re one already, as officiating admin)
-        </p>
-        <MemberPick
-          members={others}
-          multiple
-          value={signatories}
-          onChange={(v) => setSignatories(v.slice(0, need))}
-          disabled={(m) => (m.id === treasurer ? 'Chosen as treasurer' : ready(m, 'signatory'))}
-        />
+        {needTreasurer && (
+          <>
+            <p className="gm-q">Treasurer (starts withdrawals; can’t be an admin or a signatory)</p>
+            <MemberPick members={others} value={treasurer} onChange={setTreasurer} disabled={(m) => (m.admin ? 'Admins can’t be treasurer' : signatories.includes(m.id) || holds(m) ? 'Already has a money role' : ready(m, 'treasurer'))} />
+          </>
+        )}
+        {need > 0 && <p className="gm-q">
+          {need} {finance.signatories.length ? 'more ' : ''}signator{need === 1 ? 'y' : 'ies'} (you’re one already, as the admin in charge)
+        </p>}
+        {need > 0 && (
+          <MemberPick
+            members={others}
+            multiple
+            value={signatories}
+            onChange={(v) => setSignatories(v.slice(0, need))}
+            disabled={(m) => (m.id === treasurer ? 'Chosen as treasurer' : holds(m) ? 'Already has a money role' : ready(m, 'signatory'))}
+          />
+        )}
         <Field label="Reason (optional)">
           <input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
         </Field>
         {error && <p className="form-error">{error}</p>}
-        <button className="btn btn-primary" disabled={busy || !treasurer || signatories.length !== need} onClick={() => run(() => gf().proposeRoles(finance.conversationId, { treasurer, signatories, reason }))}>
+        <button className="btn btn-primary" disabled={busy || (needTreasurer && !treasurer) || signatories.length !== need} onClick={() => run(() => gf().proposeRoles(finance.conversationId, { ...(needTreasurer && { treasurer }), signatories, reason }))}>
           {busy ? 'Sending…' : 'Start the votes'}
         </button>
       </div>
@@ -549,7 +558,8 @@ export function ItemForm({ finance, type: initial, onClose }) {
 
 export function ContributeDialog({ finance, item, onClose }) {
   const wallet = useWallet((s) => s.wallet);
-  const fixed = item.type === 'chama' ? item.amount : item.type === 'bill' ? item.share : null;
+  // (sharedMode: paying towards a bill's shared balance, any amount up to it)
+  const fixed = item.type === 'chama' ? item.amount : item.type === 'bill' && !item.sharedMode ? item.share : null;
   const [amount, setAmount] = useState(fixed ? String(fixed) : '');
   const [source, setSource] = useState('wallet');
   const [phone, setPhone] = useState(wallet?.phone || '');
@@ -583,7 +593,7 @@ export function ContributeDialog({ finance, item, onClose }) {
   }
 
   async function pay(proof) {
-    const r = await run(() => gf().contribute(item.id, { amount: amt, source, phone, visibility, pin: proof || pin }, key.current));
+    const r = await run(() => gf().contribute(item.id, { amount: amt, source, phone, visibility, pin: proof || pin, ...(item.sharedMode && { toShared: true }) }, key.current));
     if (!r) {
       setPin('');
       return;
@@ -597,7 +607,7 @@ export function ContributeDialog({ finance, item, onClose }) {
     }
   }
 
-  const verb = item.type === 'chama' ? `Pay round ${item.round}` : item.type === 'bill' ? 'Pay your share' : 'Contribute';
+  const verb = item.type === 'chama' ? `Pay round ${item.round}` : item.sharedMode ? 'Pay towards the shared balance' : item.type === 'bill' ? 'Pay your share' : 'Contribute';
   return (
     <Modal title={`${verb}: ${item.title}`} onClose={onClose}>
       {sent ? (
