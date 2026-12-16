@@ -620,6 +620,13 @@ export function ContributeDialog({ finance, item, onClose }) {
               <input className="money-amount" inputMode="numeric" value={amount} placeholder="0" autoFocus onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
             </Field>
           )}
+          {finance.limit?.limited && (
+            <p className={amt > finance.limit.room ? 'form-error' : 'hint'}>
+              {finance.limit.room > 0
+                ? `This group can take ${formatKes(finance.limit.room)} more for now (up to ${formatKes(finance.limit.cap)} until its money roles are ID-verified).`
+                : `This group is full for now: up to ${formatKes(finance.limit.cap)} until its money roles are ID-verified.`}
+            </p>
+          )}
           <div className="segmented">
             {[
               ['wallet', `Wallet (${formatKes(wallet?.balance)})`],
@@ -654,7 +661,7 @@ export function ContributeDialog({ finance, item, onClose }) {
           {source === 'wallet' && <PinInput value={pin} onChange={setPin} onEnter={() => pay()} onFingerprint={amt > 0 ? pay : undefined} fingerprintTitle={`Pay ${formatKes(amt)} to ${item.title}`} />}
           {source === 'wallet' && wallet && amt > wallet.balance && <p className="form-error">That’s more than your wallet balance. Top up, or pay with M-Pesa.</p>}
           {error && <p className="form-error">{error}</p>}
-          <button className="btn btn-primary" disabled={busy || !amt || (source === 'wallet' && pin.length !== 6)} onClick={() => pay()}>
+          <button className="btn btn-primary" disabled={busy || !amt || (finance.limit?.limited && amt > finance.limit.room) || (source === 'wallet' && pin.length !== 6)} onClick={() => pay()}>
             {busy ? 'Paying…' : source === 'mpesa' ? `Send M-Pesa prompt for ${formatKes(amt)}` : `Pay ${formatKes(amt)}`}
           </button>
         </div>

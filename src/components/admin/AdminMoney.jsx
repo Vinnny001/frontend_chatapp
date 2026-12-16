@@ -110,6 +110,7 @@ function SettingsDialog({ current, onClose }) {
     topupText: toText(current.topupCosts),
     statementMonths: current.statementMonths ?? 6,
     groupStatementMonths: current.groupStatementMonths ?? 3,
+    groupUnverifiedCap: current.groupUnverifiedCap ?? 10000,
   });
   const [password, setPassword] = useState('');
   const set = (k) => (e) => setS((x) => ({ ...x, [k]: e.target.value }));
@@ -136,6 +137,7 @@ function SettingsDialog({ current, onClose }) {
           withdrawFees: parseBands(s.feeText),
           commissionFees: parseBands(s.commissionText),
           statementMonths: n('statementMonths'),
+          groupUnverifiedCap: n('groupUnverifiedCap'),
           groupStatementMonths: n('groupStatementMonths'),
           topupMax: n('topupMax'),
           sendMax: n('sendMax'),
@@ -254,6 +256,10 @@ function SettingsDialog({ current, onClose }) {
         {field('withdrawMax', 'Largest withdrawal (KES)')}
         {field('withdrawDailyMax', 'Withdrawals per day (KES)')}
       </div>
+
+      <h4>Groups not yet verified</h4>
+      <p className="hint">A group can turn payments on before its officiating admin verifies their ID. Until the officiating admin, treasurer and every signatory are chosen and ID-verified, its pot (all its harambees, chamas and bills together) can hold at most this much. Withdrawals need the officiating admin verified.</p>
+      {field('groupUnverifiedCap', 'Most an unverified group can hold (KES)')}
 
       <h4>Statements</h4>
       <p className="hint">How far back people can ask for a transaction statement (1 to 24 months). Only a group’s treasurer can make the group’s statement, and shares it in the group.</p>

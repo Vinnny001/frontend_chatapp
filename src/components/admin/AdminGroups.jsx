@@ -199,6 +199,11 @@ function GroupReview({ groupId, onClose, openUser }) {
           {f.treasurer && ` · treasurer ${f.treasurer.name}`}
           {f.signatories.length > 0 && ` · signatories ${f.signatories.map((s) => s.name).join(', ')}`}
         </p>
+        {f.limit?.limited && (
+          <p className="admin-warn">
+            Limited group: it can hold up to KES {f.limit.cap.toLocaleString()} (now {f.limit.pot != null ? `KES ${f.limit.pot.toLocaleString()}` : '…'}) until its money roles are all ID-verified. Still needed: {f.limit.missing.join('; ')}.
+          </p>
+        )}
         {f.request && (
           <dl className="ag-dl">
             <dt>Group type</dt>

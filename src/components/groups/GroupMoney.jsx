@@ -254,27 +254,48 @@ export function GroupMoneySheet({ conversationId, onClose }) {
           )}
         </div>
 
+        {f.limit?.limited && (
+          <div className="gm-limit">
+            <p>
+              <ShieldCheck size={16} /> {f.limit.text} {f.limit.room > 0 ? `It can take ${formatKes(f.limit.room)} more.` : 'It’s full for now.'}
+            </p>
+            <div className="gm-limit-bar" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, Math.round(((f.limit.cap - f.limit.room) / Math.max(1, f.limit.cap)) * 100))}%` }} />
+            </div>
+            <ul>
+              {f.limit.missing.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+            {me.isOfficiating && !me.verified && (
+              <button className="btn btn-ghost" onClick={() => setDialog({ kind: 'verify' })}>
+                <ShieldCheck size={15} /> Verify my ID
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Setting up: only the officiating admin acts; everyone else sees where it stands. */}
         {f.state === 'off' && (
           <div className="gm-steps">
             <p className="hint">
-              <LockOpen size={14} /> Without payments this group works as a normal chat. To handle money, the officiating admin verifies their ID, members vote, and the ChatApp team approves.
+              <LockOpen size={14} /> Without payments this group works as a normal chat. To handle money, the officiating admin asks, members vote, and the ChatApp team approves. Until the officiating admin, treasurer and signatories are all ID-verified, the group can hold up to {formatKes(f.unverifiedCap)}.
             </p>
             {me.isOfficiating ? (
               <>
-                <button className={`gm-step ${me.verified ? 'done' : ''}`} onClick={() => setDialog({ kind: 'verify' })}>
-                  <ShieldCheck size={18} />
+                <button className="gm-step" disabled={f.memberCount < 3} onClick={() => setDialog({ kind: 'request' })}>
+                  <Vote size={18} />
                   <span>
-                    <strong>1. Verify as officiating admin</strong>
-                    <small>{me.verified ? 'Done' : verifyLabel}</small>
+                    <strong>Enable group payments</strong>
+                    <small>{f.memberCount < 3 ? 'A group needs at least 3 members' : 'Members vote, then ChatApp reviews'}</small>
                   </span>
                   <ChevronRight size={16} />
                 </button>
-                <button className="gm-step" disabled={!me.verified || f.memberCount < 3} onClick={() => setDialog({ kind: 'request' })}>
-                  <Vote size={18} />
+                <button className={`gm-step ${me.verified ? 'done' : ''}`} onClick={() => setDialog({ kind: 'verify' })}>
+                  <ShieldCheck size={18} />
                   <span>
-                    <strong>2. Enable group payments</strong>
-                    <small>{f.memberCount < 3 ? 'A group needs at least 3 members' : !me.verified ? 'After your ID is verified' : 'Members vote, then ChatApp reviews'}</small>
+                    <strong>Verify as officiating admin</strong>
+                    <small>{me.verified ? 'Done' : `${verifyLabel} · now or later: needed to hold more than ${formatKes(f.unverifiedCap)} and to approve withdrawals`}</small>
                   </span>
                   <ChevronRight size={16} />
                 </button>

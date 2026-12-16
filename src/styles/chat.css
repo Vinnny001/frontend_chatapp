@@ -3300,3 +3300,45 @@ button.ring-disc:active {
   font-size: 12.5px;
   white-space: nowrap;
 }
+/* group money: the limit until the money roles are ID-verified */
+.gm-limit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  border-left: 3px solid #d4a017;
+}
+.gm-limit p {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 14px;
+}
+.gm-limit p svg {
+  flex: none;
+  margin-top: 2px;
+  color: #b38600;
+}
+.gm-limit ul {
+  margin: 0;
+  padding-left: 22px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.gm-limit-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--panel-3);
+  overflow: hidden;
+}
+.gm-limit-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #f5c542, #d4a017);
+}
+.gm-limit .btn {
+  align-self: flex-start;
+}
