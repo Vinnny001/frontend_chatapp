@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, FileUp, ShieldCheck, Smartphone } from 'lucide-react';
 import Modal from '../common/Modal.jsx';
 import PinInput from '../wallet/PinInput.jsx';
-import { ITEM_LABEL, uploadPrivateDoc, useGroupFinance } from '../../store/groupFinance.js';
+import { ITEM_LABEL, SOURCE_LABEL, uploadPrivateDoc, useGroupFinance } from '../../store/groupFinance.js';
 import { formatKes, useWallet, withdrawalFee } from '../../store/wallet.js';
 import { toast, useUI } from '../../store/ui.js';
 
@@ -431,9 +431,60 @@ export function RolesForm({ finance, onClose }) {
 
 // ---------------------------------------------------------------- harambee, chama, bill split (12.5)
 
+/** Where a harambee's or bill's money goes (members see it before they pay), and whether it moves there automatically. */
+function PayToPicker({ finance, kind, onKind, auto, onAuto, f, set, bill = false }) {
+  const choices = [
+    ['wallet', 'Group wallet'],
+    ['member', 'A member'],
+    ...(finance.destinations.length ? [['destination', 'An M-Pesa number']] : []),
+  ];
+  return (
+    <>
+      <p className="gm-q">Where the money goes{bill ? ' once every share is paid' : ''}</p>
+      <div className="segmented">
+        {choices.map(([k, l]) => (
+          <button key={k} type="button" className={kind === k ? 'active' : ''} onClick={() => onKind(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {kind === 'member' && <MemberPick members={finance.members.filter((m) => m.optedIn)} value={f.beneficiary} onChange={set('beneficiary')} />}
+      {kind === 'destination' && (
+        <select value={f.destination} onChange={set('destination')}>
+          {finance.destinations.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.label ? `${d.label} · ` : ''}
+              {d.accountName} ({d.phone})
+            </option>
+          ))}
+        </select>
+      )}
+      {kind === 'destination' ? (
+        <p className="hint">Money leaving ChatApp is always paid by the treasurer, with your and the signatories’ approval.</p>
+      ) : (
+        <label className="gm-check">
+          <input type="checkbox" checked={auto} onChange={(e) => onAuto(e.target.checked)} />
+          <span>
+            Move it there automatically once complete
+            <small>
+              {auto
+                ? kind === 'wallet'
+                  ? 'Nobody needs to approve: the money stays in the group.'
+                  : 'Paid to their ChatApp wallet when it completes (it waits while a dispute or vote is open).'
+                : kind === 'wallet'
+                ? 'The treasurer moves it, and you agree.'
+                : 'The treasurer pays it, and you and the signatories approve.'}
+            </small>
+          </span>
+        </label>
+      )}
+    </>
+  );
+}
+
 export function ItemForm({ finance, type: initial, onClose }) {
   const [type, setType] = useState(initial || 'harambee');
-  const [f, setF] = useState({ title: '', purpose: '', target: '', days: 14, mode: 'keep', beneficiaryKind: 'member', beneficiary: '', destination: finance.destinations[0]?.id || '', amount: '', frequency: 'monthly', orderMethod: 'fixed', total: '' });
+  const [f, setF] = useState({ title: '', purpose: '', target: '', days: 14, mode: 'keep', beneficiaryKind: 'wallet', beneficiary: '', auto: true, billTo: 'wallet', billAuto: true, destination: finance.destinations[0]?.id || '', amount: '', frequency: 'monthly', orderMethod: 'fixed', total: '' });
   const [people, setPeople] = useState(() => finance.members.map((m) => m.id));
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
   const { busy, error, run } = useAction(() => {
@@ -445,9 +496,10 @@ export function ItemForm({ finance, type: initial, onClose }) {
 
   function submit() {
     const body = { type, title: f.title };
-    if (type === 'harambee') Object.assign(body, { purpose: f.purpose, target: toInt(f.target), days: Number(f.days), mode: f.mode, beneficiary: f.beneficiaryKind === 'member' ? { kind: 'member', user: f.beneficiary } : { kind: 'destination', destination: f.destination } });
+    const to = (kind, auto) => ({ beneficiary: kind === 'member' ? { kind: 'member', user: f.beneficiary } : kind === 'destination' ? { kind: 'destination', destination: f.destination } : { kind: 'wallet' }, autoTransfer: kind !== 'destination' && auto });
+    if (type === 'harambee') Object.assign(body, { purpose: f.purpose, target: toInt(f.target), days: Number(f.days), mode: f.mode, ...to(f.beneficiaryKind, f.auto) });
     if (type === 'chama') Object.assign(body, { amount: toInt(f.amount), frequency: f.frequency, orderMethod: f.orderMethod, members: people });
-    if (type === 'bill') Object.assign(body, { total, participants: people });
+    if (type === 'bill') Object.assign(body, { total, participants: people, ...to(f.billTo, f.billAuto) });
     run(() => gf().createItem(finance.conversationId, body));
   }
 
@@ -485,30 +537,8 @@ export function ItemForm({ finance, type: initial, onClose }) {
                 </button>
               ))}
             </div>
-            <p className="hint">{f.mode === 'keep' ? 'Whatever is raised can be released to the beneficiary.' : 'If the target is missed, everyone is refunded.'}</p>
-            <p className="gm-q">Who receives the money</p>
-            <div className="segmented">
-              {[
-                ['member', 'A member'],
-                ['destination', 'A registered number'],
-              ].map(([k, l]) => (
-                <button key={k} type="button" className={f.beneficiaryKind === k ? 'active' : ''} onClick={() => set('beneficiaryKind')(k)}>
-                  {l}
-                </button>
-              ))}
-            </div>
-            {f.beneficiaryKind === 'member' ? (
-              <MemberPick members={finance.members} value={f.beneficiary} onChange={set('beneficiary')} />
-            ) : (
-              <select value={f.destination} onChange={set('destination')}>
-                {finance.destinations.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.label ? `${d.label} · ` : ''}
-                    {d.accountName} ({d.phone})
-                  </option>
-                ))}
-              </select>
-            )}
+            <p className="hint">{f.mode === 'keep' ? 'Whatever is raised goes where you choose below.' : 'If the target is missed, everyone is refunded.'}</p>
+            <PayToPicker finance={finance} kind={f.beneficiaryKind} onKind={set('beneficiaryKind')} auto={f.auto} onAuto={set('auto')} f={f} set={set} />
           </>
         )}
         {type === 'chama' && (
@@ -541,12 +571,13 @@ export function ItemForm({ finance, type: initial, onClose }) {
             <Field label="Total (KES)">
               <input inputMode="numeric" value={f.total} onChange={(e) => set('total')(e.target.value.replace(/\D/g, ''))} />
             </Field>
+            <PayToPicker finance={finance} kind={f.billTo} onKind={set('billTo')} auto={f.billAuto} onAuto={set('billAuto')} f={f} set={set} bill />
             <p className="gm-q">Who shares it{total && people.length ? ` · ${formatKes(share)} each${share * people.length !== total ? ` (rounded up)` : ''}` : ''}</p>
           </>
         )}
         {type !== 'harambee' && <MemberPick members={finance.members} multiple value={people} onChange={setPeople} />}
         {error && <p className="form-error">{error}</p>}
-        <button className="btn btn-primary" disabled={busy || f.title.trim().length < 3} onClick={submit}>
+        <button className="btn btn-primary" disabled={busy || f.title.trim().length < 3 || (type !== 'chama' && (type === 'harambee' ? f.beneficiaryKind : f.billTo) === 'member' && !f.beneficiary)} onClick={submit}>
           {busy ? 'Starting…' : `Start ${ITEM_LABEL[type].toLowerCase()}`}
         </button>
       </div>
@@ -601,15 +632,16 @@ export function ContributeDialog({ finance, item, onClose }) {
     useWallet.getState().refresh();
     if (r.status === 'pending') setSent(r.message || 'Check your phone and enter your M-Pesa PIN');
     else {
-      toast(`Paid ${formatKes(amt)} to ${item.title}`);
+      toast(`Paid ${formatKes(amt)} to ${item.type === 'wallet' ? 'the group wallet' : item.title}`);
       gf().load(finance.conversationId).catch(() => {});
       onClose();
     }
   }
 
   const verb = item.type === 'chama' ? `Pay round ${item.round}` : item.sharedMode ? 'Pay towards the shared balance' : item.type === 'bill' ? 'Pay your share' : 'Contribute';
+  const goesTo = item.type === 'wallet' ? 'the group wallet' : item.type === 'chama' ? `this round’s receiver (${item.recipient?.name || 'in the payout order'}), paid by the treasurer with approvals` : item.payTo;
   return (
-    <Modal title={`${verb}: ${item.title}`} onClose={onClose}>
+    <Modal title={item.type === 'wallet' ? 'Send to the group wallet' : `${verb}: ${item.title}`} onClose={onClose}>
       {sent ? (
         <div className="money-result">
           <Smartphone size={40} />
@@ -624,12 +656,17 @@ export function ContributeDialog({ finance, item, onClose }) {
           {fixed ? (
             <div className="money-confirm">
               <strong className="money-big">{formatKes(fixed)}</strong>
-              <span className="hint">into the group pot · free</span>
+              <span className="hint">free</span>
             </div>
           ) : (
             <Field label="Amount (KES)">
               <input className="money-amount" inputMode="numeric" value={amount} placeholder="0" autoFocus onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
             </Field>
+          )}
+          {goesTo && (
+            <p className="gm-payto">
+              Goes to {goesTo}
+            </p>
           )}
           {finance.limit?.limited && (
             <p className={amt > finance.limit.room ? 'form-error' : 'hint'}>
@@ -653,12 +690,12 @@ export function ContributeDialog({ finance, item, onClose }) {
               <input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </Field>
           )}
-          {item.type === 'harambee' && (
+          {(item.type === 'harambee' || item.type === 'wallet') && (
             <>
               <p className="gm-q">Your name is shown in the chat. Optionally:</p>
               <div className="gm-vis">
                 {[
-                  ['admin_only', 'Only admin knows', 'Only the officiating admin sees your name'],
+                  ['admin_only', 'Only admin knows', 'Only the admin in charge sees your name'],
                   ['anonymous', 'Anonymous', 'Nobody in the group sees your name'],
                 ].map(([k, l, sub]) => (
                   <button key={k} type="button" className={`chip ${visibility === k ? 'active' : ''}`} title={sub} onClick={() => setVisibility((v) => (v === k ? 'public' : k))}>
@@ -728,7 +765,7 @@ export function TerminateDialog({ finance, item, onClose }) {
 
 export function WithdrawalForm({ finance, onClose }) {
   const wallet = useWallet((s) => s.wallet);
-  const withMoney = finance.items.filter((i) => i.balance > 0);
+  const withMoney = [...(finance.wallet?.balance > 0 ? [finance.wallet] : []), ...finance.items.filter((i) => i.balance > 0)];
   const [item, setItem] = useState(withMoney[0]?.id || '');
   const [kind, setKind] = useState('member');
   const [member, setMember] = useState('');
@@ -744,7 +781,7 @@ export function WithdrawalForm({ finance, onClose }) {
     onClose();
   });
   const amt = toInt(amount);
-  const sel = finance.items.find((i) => i.id === item);
+  const sel = withMoney.find((i) => i.id === item);
   const fee = kind === 'mpesa' ? withdrawalFee(amt, wallet?.fees) : 0;
   useEffect(() => {
     if (!wallet) useWallet.getState().load().catch(() => {});
@@ -763,7 +800,7 @@ export function WithdrawalForm({ finance, onClose }) {
           <select value={item} onChange={(e) => setItem(e.target.value)}>
             {withMoney.map((i) => (
               <option key={i.id} value={i.id}>
-                {ITEM_LABEL[i.type]}: {i.title} · {formatKes(i.balance)}
+                {i.type === 'wallet' ? 'Group wallet' : `${SOURCE_LABEL[i.type]}: ${i.title}`} · {formatKes(i.balance)}
               </option>
             ))}
           </select>
@@ -816,7 +853,44 @@ export function WithdrawalForm({ finance, onClose }) {
         <button className="btn btn-primary" disabled={busy || !item || !amt || reason.trim().length < 10 || (kind === 'member' && !member) || (sel && amt + fee > sel.balance) || (finance.payoutsLimited && amt + fee > finance.unverifiedCap)} onClick={submit}>
           {busy ? 'Sending…' : 'Send for approval'}
         </button>
-        <p className="hint">The officiating admin and every signatory are asked at the same time and can approve in any order. It’s paid as soon as the last one approves.</p>
+        <p className="hint">The {finance.leadTitle} admin and every signatory are asked at the same time and can approve in any order. It’s paid as soon as the last one approves.</p>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------- move to the group wallet
+
+/** The treasurer or the admin in charge asks to move a harambee's or bill's money into the group wallet; the other agrees. */
+export function MoveDialog({ finance, item, onClose }) {
+  const [amount, setAmount] = useState(String(item.balance));
+  const [reason, setReason] = useState('');
+  const { busy, error, run } = useAction(() => {
+    toast(`Asked ${other} to agree`);
+    onClose();
+  });
+  const amt = toInt(amount);
+  const iAmTreasurer = finance.me.role === 'treasurer';
+  const other = iAmTreasurer ? `the ${finance.leadTitle} admin (${finance.officiatingAdmin?.name})` : `the treasurer (${finance.treasurer?.name})`;
+  return (
+    <Modal title={`Move ${item.title} to the group wallet`} onClose={onClose}>
+      <div className="money-form">
+        <p className="hint">
+          {item.beneficiary && item.beneficiary.kind !== 'wallet' ? `It was set to go to ${item.beneficiary.name}. ` : ''}
+          The money stays in the group, so only you and {other} decide: signatories aren’t needed and there’s no fee.
+          {item.status === 'active' ? ' Anything paid to it afterwards goes to the group wallet too.' : ''}
+        </p>
+        <Field label="Amount (KES)" hint={`${item.title} holds ${formatKes(item.balance)}`}>
+          <input className="money-amount" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
+        </Field>
+        <Field label="Why (optional, shown to members)">
+          <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+        {amt > item.balance && <p className="form-error">That’s more than {item.title} holds.</p>}
+        {error && <p className="form-error">{error}</p>}
+        <button className="btn btn-primary" disabled={busy || !amt || amt > item.balance} onClick={() => run(() => gf().moveToWallet(finance.conversationId, { item: item.id, amount: amt, reason }))}>
+          {busy ? 'Sending…' : `Ask ${iAmTreasurer ? 'the admin' : 'the treasurer'} to agree`}
+        </button>
       </div>
     </Modal>
   );
@@ -831,7 +905,7 @@ export function DecideDialog({ withdrawal: w, decision, onClose }) {
     onClose();
   });
   return (
-    <Modal title={decision === 'approve' ? 'Approve withdrawal' : 'Reject withdrawal'} onClose={onClose}>
+    <Modal title={w.move ? (decision === 'approve' ? 'Agree to the move' : 'Don’t agree to the move') : decision === 'approve' ? 'Approve withdrawal' : 'Reject withdrawal'} onClose={onClose}>
       <div className="money-form">
         <div className="money-confirm">
           <strong className="money-big">{formatKes(w.amount)}</strong>

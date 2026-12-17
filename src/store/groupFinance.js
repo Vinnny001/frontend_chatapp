@@ -58,6 +58,8 @@ export const useGroupFinance = create((set, get) => ({
   contribute: (itemId, body, key) => post(`/api/group-finance/items/${itemId}/contribute`, body, key),
   terminate: (itemId, body) => post(`/api/group-finance/items/${itemId}/terminate`, body),
   decideWithdrawal: (id, decision, pin) => post(`/api/group-finance/withdrawals/${id}/decide`, { decision, pin }),
+  // Move a harambee's or bill's money into the group wallet (the treasurer or the admin in charge asks, the other agrees).
+  moveToWallet: (id, body) => post(`/api/group-finance/groups/${id}/withdrawals`, { ...body, destination: { kind: 'wallet' } }),
   decideHistory: (id, approve) => post(`/api/group-finance/history-requests/${id}/decide`, { approve }),
   // money roles changing hands (membership.js)
   stepDownToActing: (id) => post(`/api/group-finance/groups/${id}/lead/step-down`, {}),
@@ -96,6 +98,8 @@ export async function uploadPrivateDoc(file, purpose) {
 }
 
 export const ITEM_LABEL = { harambee: 'Harambee', chama: 'Chama', bill: 'Bill split' };
+/** Where money can be paid from (the item types plus the group wallet). */
+export const SOURCE_LABEL = { ...ITEM_LABEL, wallet: 'Group wallet' };
 export const STATE_LABEL = {
   off: 'Payments off',
   member_vote: 'Members are voting',

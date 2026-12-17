@@ -3377,3 +3377,71 @@ button.ring-disc:active {
   margin-left: 4px;
   color: #1d9bf0;
 }
+
+/* group money: the group wallet (anyone in the group sends to it) */
+.gm-wallet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+.gm-wallet-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gm-wallet-head > svg {
+  flex: none;
+  color: var(--accent);
+}
+.gm-wallet-head span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gm-wallet-head small {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.gm-wallet-head strong {
+  font-size: 20px;
+}
+.gm-wallet .hint {
+  margin: 0;
+}
+/* where a collection's money goes (shown before anyone pays) */
+.gm-payto {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.gm-payto svg {
+  flex: none;
+  margin-top: 2px;
+}
+.gm-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  cursor: pointer;
+}
+.gm-check input {
+  margin-top: 3px;
+}
+.gm-check span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gm-check small {
+  color: var(--text-2);
+  font-size: 12.5px;
+}

@@ -129,7 +129,23 @@ export const FAQ = [
     items: [
       {
         q: 'Who is the acting admin, and who is the officiating admin?',
-        a: 'Every group with payments has one admin in charge. Until the ChatApp team approves the group’s payments they’re the acting admin (the group’s creator to start with); once payments are approved they become the officiating admin. They start harambees, chamas and bill splits, propose the treasurer and signatories, and approve every withdrawal.',
+        a: 'Every group with payments has one admin in charge. They’re the acting admin (the group’s creator to start with) until two things are true: the ChatApp team has approved the group’s payments, and their own ID is verified. Only then are they the officiating admin. Either way they start harambees, chamas and bill splits, propose the treasurer and signatories, and approve withdrawals. Until everyone with a money role is verified, the group can hold only a limited amount.',
+      },
+      {
+        q: 'What is the group wallet?',
+        a: 'Once a group’s payments are on, it has a group wallet. Anyone in the group who has payments turned on can send money to it at any time: open the chat’s ⋮ menu → Group payments → Send money. You can send it privately (only the admin in charge sees your name) or anonymously. Money leaves the group wallet only when the treasurer asks and the admin in charge and the signatories approve.',
+      },
+      {
+        q: 'Where does the money from a harambee or bill split go?',
+        a: 'The admin in charge chooses when starting it: the group wallet, a member’s ChatApp wallet, or one of the group’s registered M-Pesa numbers. A bill split goes to the group wallet unless they choose otherwise. You always see where it goes before you pay (“Goes to …”). If it’s set to move automatically, it moves there as soon as it’s complete (a payment to a member waits while a dispute or vote is open). Money to an M-Pesa number is always paid by the treasurer with approvals. A chama is never paid out automatically: the treasurer pays each round’s receiver, with approvals.',
+      },
+      {
+        q: 'Can a collection’s money be moved to the group wallet later?',
+        a: 'Yes. The treasurer or the admin in charge taps “Move to group wallet” on the harambee or bill split, and the other must agree. Signatories aren’t needed and there’s no fee, because the money stays in the group. From then on anything paid to it goes to the group wallet too. Everyone sees the move in the chat.',
+      },
+      {
+        q: 'Where do I vote, and how do I see what’s been decided?',
+        a: 'Open the group chat’s ⋮ menu → Votes and decisions. It shows open votes (turning payments on, money roles, disputes), what’s waiting for your approval, requests waiting for others, open disputes and recent results.',
       },
       {
         q: 'How do I hand the admin role to someone else?',

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, BarChart3, Bell, BellOff, Eraser, Info, MoreVertical, Phone, Search, Timer, Video, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, BellOff, Eraser, HandCoins, Info, MoreVertical, Phone, Search, Timer, Video, Vote, X } from 'lucide-react';
 import Avatar from '../common/Avatar.jsx';
 import OfficialBadge from '../common/OfficialBadge.jsx';
 import Menu from '../common/Menu.jsx';
@@ -9,6 +9,7 @@ import { useCall } from '../../store/call.js';
 import { useGroupCall } from '../../store/groupCall.js';
 import { chatAvatarUrl, conversationTitle, isSelfChat, peerOf, useChat, presenceSelector } from '../../store/chat.js';
 import { toast, useUI } from '../../store/ui.js';
+import { useGroupFinance } from '../../store/groupFinance.js';
 
 export function useSubtitle(conv, me) {
   const typing = useChat((s) => s.typing[conv.id]);
@@ -108,6 +109,9 @@ export default function ChatHeader({ conv }) {
           items={[
             { label: conv.type === 'group' ? 'Group info' : peer ? 'Contact info' : 'Chat info', icon: Info, onClick: () => setInfoOpen('info') },
             { label: 'Search', icon: Search, className: 'menu-narrow-only', onClick: () => setInfoOpen('search') },
+            // Every member: the group's money (wallet, harambees, chamas, bills) and its votes and decisions.
+            conv.type === 'group' && { label: 'Group payments', icon: HandCoins, onClick: () => useGroupFinance.getState().openSheet(conv.id) },
+            conv.type === 'group' && { label: 'Votes and decisions', icon: Vote, onClick: () => useGroupFinance.getState().openSheet(conv.id, 'decisions') },
             conv.type === 'group' && conv.me?.role === 'admin' && { label: 'Group dashboard', icon: BarChart3, onClick: () => setInfoOpen('dashboard') },
             { label: 'Disappearing messages', icon: Timer, onClick: () => setInfoOpen('info') },
             {
