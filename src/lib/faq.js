@@ -185,7 +185,7 @@ export const FAQ = [
       },
       {
         q: 'Why can my group only hold KES 10,000?',
-        a: 'Until the admin in charge, the treasurer and every signatory are chosen and ID-verified, a group can hold a limited amount (KES 10,000 unless ChatApp sets otherwise), and approvers who aren’t verified yet can approve payouts only up to that. Verifying IDs lifts the limit. The treasurer always needs a verified ID.',
+        a: 'Until the admin in charge, the treasurer and every signatory are chosen and ID-verified, a group can hold a limited amount (KES 10,000 unless ChatApp sets otherwise), and a treasurer or approvers who aren’t verified yet can ask for or approve payouts only up to that. Verifying IDs lifts the limit. One person can’t be both treasurer and signatory.',
       },
       {
         q: 'Do approvers have to approve in a particular order?',

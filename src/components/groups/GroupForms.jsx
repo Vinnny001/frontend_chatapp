@@ -389,14 +389,14 @@ export function RolesForm({ finance, onClose }) {
     onClose();
   });
   const others = finance.members.filter((m) => m.id !== finance.officiatingAdmin?.id);
-  // The treasurer needs a verified ID; signatories only payments on (until they verify, payouts stay within the limit).
-  const ready = (m, role) => (!m.optedIn ? 'Payments not on yet' : role === 'treasurer' && !m.verified ? 'ID not verified yet' : '');
+  // Payments on is enough: ID verification can come later (until then payouts stay within the limit).
+  const ready = (m) => (!m.optedIn ? 'Payments not on yet' : '');
 
   return (
     <Modal title="Treasurer and signatories" onClose={onClose} className="gm-modal">
       <div className="money-form">
         <p className="hint">
-          Everyone you choose must have payments on. The treasurer also needs a verified ID; signatories can verify later (until they do, the group holds and pays out at most {formatKes(finance.unverifiedCap)} at a time). Members vote on each one; more than{' '}
+          Everyone you choose must have payments on. One person can’t be both treasurer and signatory. They can verify their IDs later; until all of them do, the group holds and pays out at most {formatKes(finance.unverifiedCap)} at a time. Members vote on each one; more than{' '}
           {Math.round((finance.request?.threshold || 0.51) * 100)}% must allow, and nobody votes for themselves.
         </p>
         {needTreasurer && (
@@ -846,7 +846,7 @@ export function WithdrawalForm({ finance, onClose }) {
         {sel && amt + fee > sel.balance && <p className="form-error">That’s more than {sel.title} holds.</p>}
         {finance.payoutsLimited && (
           <p className={amt + fee > finance.unverifiedCap ? 'form-error' : 'hint'}>
-            Not every approver is ID-verified yet, so one payout can be at most {formatKes(finance.unverifiedCap)} (including any fee).
+            Not everyone with a money role is ID-verified yet, so one payout can be at most {formatKes(finance.unverifiedCap)} (including any fee).
           </p>
         )}
         {error && <p className="form-error">{error}</p>}
